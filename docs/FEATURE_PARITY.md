@@ -79,9 +79,7 @@ Source: **F** = Flighty, **R** = Flightradar24, **B** = both, **P** = Paperplane
 | #73 | Accessibility | P | 9 Platform Polish |
 | #74 | Localization | P | 9 Platform Polish |
 | #75 | Performance and battery audit | P | 9 Platform Polish |
-| #76 | Trademark and App Store name clearance for Paperplane | P | 10 Release Readiness |
-| #77 | Data licensing review | P | 10 Release Readiness |
-| #78 | Accounts and authentication | P | 10 Release Readiness |
-| #79 | Subscriptions with StoreKit | P | 10 Release Readiness |
-| #80 | Privacy policy, App Privacy labels and consent | P | 10 Release Readiness |
-| #81 | TestFlight beta and App Store submission | P | 10 Release Readiness |
+| #78 | Accounts and authentication | P | 5 Backend |
+| #82 | Android feasibility study | P | 10 Android |
+| #83 | Android core: live map and My Flights | P | 10 Android |
+| #84 | Android alerts, widgets and Live Updates | P | 10 Android |
