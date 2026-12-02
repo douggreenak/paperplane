@@ -27,4 +27,4 @@ Planning. See [docs/ROADMAP.md](docs/ROADMAP.md), the [issues](../../issues) and
 
 ## Legal
 
-Paperplane is an independent project. It is not affiliated with Flighty or Flightradar24. Those names are trademarks of their owners and are used here only to describe feature goals. Paperplane must not copy their branding, assets or proprietary data.
+Paperplane is a personal, non-commercial project and will never be a paid app. It is not published or distributed. It is not affiliated with Flighty or Flightradar24. Those names are trademarks of their owners and are used here only to describe feature goals. Paperplane must not copy their branding, assets or proprietary data.
