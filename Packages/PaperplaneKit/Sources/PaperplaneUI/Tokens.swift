@@ -22,6 +22,7 @@ public enum Palette {
     public static let neutral = Color.gray
     public static let aircraft = Color.yellow
     public static let aircraftSelected = Color.red
+    public static let watched = Color.purple
 }
 
 public enum Typography {

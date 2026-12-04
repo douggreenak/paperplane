@@ -19,6 +19,7 @@ public enum AircraftQuery: Hashable, Sendable {
     case callsign(String)
     case registration(String)
     case type(String)
+    case squawk(String)
 }
 
 /// The answer to a region query.

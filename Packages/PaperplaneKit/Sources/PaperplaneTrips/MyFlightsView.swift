@@ -24,6 +24,7 @@ public struct MyFlightsView: View {
                 list(at: timeline.date)
             }
             .navigationTitle("My Flights")
+            .modifier(ImportExportMenu(services: services))
             .navigationDestination(for: UUID.self) { id in
                 FlightDetailView(id: id, services: services, units: units)
             }

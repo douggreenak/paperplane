@@ -129,3 +129,18 @@ struct LiveMapFeatureTests {
         #expect(model.filtered.map(\.id) == [results[0].id])
     }
 }
+
+@MainActor
+struct EmergencyAndWatchTests {
+    @Test func findsEmergenciesAndWatchedAircraft() async throws {
+        let model = LiveMapModel(provider: MockProvider(count: 20), region: .world)
+        let found = try await model.worldwideEmergencies()
+        #expect(found.map(\.emergency) == [.radioFailure])
+        #expect(model.emergencies.isEmpty)
+        model.focus(on: found[0])
+        #expect(model.emergencies.count == 1)
+        let watched = WatchedAircraft(icao24: found[0].id, label: "x")
+        #expect(try await model.locate(watched)?.id == found[0].id)
+        #expect(try await model.locate(WatchedAircraft(icao24: ICAO24("abcdef")!, label: "y")) == nil)
+    }
+}

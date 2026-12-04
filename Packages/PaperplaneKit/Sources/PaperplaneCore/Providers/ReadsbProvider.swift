@@ -65,6 +65,7 @@ public struct ReadsbProvider: FlightDataProvider {
             case .callsign(let value): ("callsign", value)
             case .registration(let value): ("reg", value)
             case .type(let value): ("type", value)
+            case .squawk(let value): ("sqk", value)
             }
         // The value becomes a path component, so only identifier characters are allowed through.
         let safe = value.uppercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }

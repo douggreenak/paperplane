@@ -36,7 +36,8 @@ public struct AirportDatabase: Sendable {
                 name: f[2],
                 city: f[3].nonBlank,
                 coordinate: Coordinate(latitude: latitude, longitude: longitude),
-                timeZoneIdentifier: f[7].nonBlank
+                timeZoneIdentifier: f[7].nonBlank,
+                country: f[4].nonBlank
             )
             for code in [airport.iata, airport.icao].compactMap({ $0 }) {
                 byCode[code] = entries.count

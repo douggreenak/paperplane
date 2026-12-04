@@ -16,12 +16,24 @@ struct FlightEditor: View {
     @State private var lookupMessage: String?
     @State private var isLookingUp = false
     @State private var saveFailed = false
+    private var notes = ""
+    private var saved: () -> Void = {}
 
     init(services: FlightServices, flight: Flight? = nil, tripID: UUID? = nil) {
         self.services = services
         isNew = flight == nil
         _draft = State(initialValue: flight.map(FlightDraft.init(editing:)) ?? FlightDraft())
         _tripID = State(initialValue: tripID)
+    }
+
+    /// Finishes adding an imported flight.
+    init(services: FlightServices, draft: FlightDraft, notes: String, saved: @escaping () -> Void) {
+        self.services = services
+        isNew = true
+        _draft = State(initialValue: draft)
+        _tripID = State(initialValue: nil)
+        self.notes = notes
+        self.saved = saved
     }
 
     var body: some View {
@@ -153,6 +165,8 @@ struct FlightEditor: View {
         do {
             try store.follow(flight)
             try store.assign(flight: flight.id, to: trips.first { $0.id == tripID })
+            if !notes.isEmpty { try store.setNotes(notes, flight: flight.id) }
+            saved()
             dismiss()
         } catch {
             saveFailed = true

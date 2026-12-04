@@ -49,6 +49,9 @@ struct RootView: View {
                 MyFlightsView(services: makeFlightServices(), units: units)
                     .id(demoData)
             }
+            Tab("Passport", systemImage: "globe") {
+                PassportView(units: units)
+            }
             Tab("Airports", systemImage: "building.2") {
                 AirportsView(services: makeAirportServices(), units: units)
                     .id(demoData)

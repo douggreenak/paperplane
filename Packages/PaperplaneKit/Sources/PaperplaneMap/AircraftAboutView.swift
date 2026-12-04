@@ -11,6 +11,8 @@ struct AircraftAboutView: View {
     @State private var airline: Airline?
     @State private var isLoading = true
     @State private var failed = false
+    @AppStorage("watchlist") private var watchlist = "[]"
+    @State private var group = ""
 
     init(model: LiveMapModel, state: AircraftState) {
         self.model = model
@@ -36,6 +38,7 @@ struct AircraftAboutView: View {
                         Text("This aircraft isn't in the registry.").foregroundStyle(.secondary)
                     }
                 }
+                watchSection
                 if let airline {
                     // The airline is inferred from the callsign.
                     Section("Airline") {
@@ -60,9 +63,40 @@ struct AircraftAboutView: View {
                     Button("Done") { dismiss() }
                 }
             }
-            .task { await load() }
+            .task {
+                group = Watchlist(json: watchlist).items.first { $0.icao24 == state.id }?.group ?? ""
+                await load()
+            }
         }
         .sheetSizing()
+    }
+
+    private var watchSection: some View {
+        Section("Watchlist") {
+            let list = Watchlist(json: watchlist)
+            TextField("Group or fleet (optional)", text: $group)
+            if list.contains(state.id) {
+                Button("Save group") { save(list) }
+                Button("Stop watching", role: .destructive) {
+                    var list = list
+                    list.remove(state.id)
+                    watchlist = list.json
+                }
+            } else {
+                Button("Watch this aircraft", systemImage: "star") { save(list) }
+            }
+        }
+    }
+
+    private func save(_ list: Watchlist) {
+        var list = list
+        let registration = record?.registration ?? state.aircraft.registration
+        list.add(
+            WatchedAircraft(
+                icao24: state.id, registration: registration,
+                label: registration ?? state.callsign ?? state.id.value.uppercased(),
+                group: group.trimmingCharacters(in: .whitespaces)))
+        watchlist = list.json
     }
 
     @ViewBuilder

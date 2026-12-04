@@ -9,7 +9,8 @@ A single app that replaces **Flighty** and **Flightradar24**: a beautiful person
 
 ## Status
 
-Foundation (phase 0), most of the live map (phase 1) most of My Flights (phase 2) and the first airport pages (phase 3). Flight times are entered by
+Foundation (phase 0), most of the live map (phase 1) most of My Flights (phase 2), airport pages (phase 3), parts of Map Pro (phase 4), import and export (phase 7)
+and insights (phase 8). Flight times are entered by
 hand, because no schedule source has been chosen. See [docs/ROADMAP.md](docs/ROADMAP.md), the [issues](../../issues) and the GitHub Roadmap project.
 
 ## Build

@@ -14,6 +14,11 @@ struct AircraftDetailCard: View {
         GlassCard {
             VStack(alignment: .leading, spacing: Spacing.medium) {
                 header
+                if let emergency = state.emergency {
+                    Label(emergency.title, systemImage: "exclamationmark.octagon.fill")
+                        .font(.callout.bold())
+                        .foregroundStyle(Palette.disrupted)
+                }
                 if let route = model.route {
                     routeRow(route)
                 }

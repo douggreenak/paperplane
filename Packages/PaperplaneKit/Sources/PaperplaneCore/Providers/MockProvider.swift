@@ -30,6 +30,8 @@ public struct MockProvider: FlightDataProvider {
                 groundSpeed: 90 + Double(i % 15) * 10,
                 track: (bearing + 90).truncatingRemainder(dividingBy: 360),
                 verticalRate: 0,
+                // One simulated radio failure, so the emergency display can be exercised.
+                squawk: i == 7 ? "7600" : "1200",
                 positionTime: start,
                 source: .mock
             )
@@ -55,6 +57,7 @@ public struct MockProvider: FlightDataProvider {
             case .callsign(let value): seed.callsign == value.uppercased()
             case .registration(let value): seed.aircraft.registration == value.uppercased()
             case .type(let value): seed.aircraft.typeCode == value.uppercased()
+            case .squawk(let value): seed.squawk == value
             }
         }.map { advance($0, to: now) }
     }

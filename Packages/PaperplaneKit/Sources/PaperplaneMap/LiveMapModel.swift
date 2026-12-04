@@ -161,6 +161,31 @@ public final class LiveMapModel {
         return (try? await directory.airlines(code: code)) ?? []
     }
 
+    // MARK: - Emergencies and watchlist
+
+    /// Loaded aircraft squawking an emergency code, regardless of filters.
+    public var emergencies: [AircraftState] {
+        aircraft.values.filter { $0.emergency != nil }.sorted { $0.id.value < $1.id.value }
+    }
+
+    /// Emergency squawks anywhere the feeds can see. Costs one request per code.
+    public func worldwideEmergencies() async throws -> [AircraftState] {
+        var found: [ICAO24: AircraftState] = [:]
+        for code in Emergency.allCases {
+            for state in try await provider.search(.squawk(code.rawValue)) where state.emergency != nil {
+                found[state.id] = state
+            }
+        }
+        return found.values.sorted { $0.id.value < $1.id.value }
+    }
+
+    /// Finds a saved aircraft wherever it is. Nil when it isn't being received.
+    public func locate(_ watched: WatchedAircraft) async throws -> AircraftState? {
+        if let state = try await provider.state(of: watched.icao24) { return state }
+        guard let registration = watched.registration else { return nil }
+        return try await provider.search(.registration(registration)).first { $0.id == watched.icao24 }
+    }
+
     // MARK: - About
 
     /// Registry and airline details. Fails only if the registry can't be reached.

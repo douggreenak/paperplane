@@ -27,6 +27,8 @@ public struct Airport: Codable, Hashable, Sendable {
     public var coordinate: Coordinate
     /// IANA identifier, for example `America/Anchorage`.
     public var timeZoneIdentifier: String?
+    /// ISO 3166 two letter code.
+    public var country: String?
 
     public init(
         iata: String? = nil,
@@ -34,7 +36,8 @@ public struct Airport: Codable, Hashable, Sendable {
         name: String,
         city: String? = nil,
         coordinate: Coordinate,
-        timeZoneIdentifier: String? = nil
+        timeZoneIdentifier: String? = nil,
+        country: String? = nil
     ) {
         self.iata = iata
         self.icao = icao
@@ -42,6 +45,7 @@ public struct Airport: Codable, Hashable, Sendable {
         self.city = city
         self.coordinate = coordinate
         self.timeZoneIdentifier = timeZoneIdentifier
+        self.country = country
     }
 }
 

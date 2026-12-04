@@ -32,6 +32,22 @@ public struct Coordinate: Codable, Hashable, Sendable {
         return (atan2(y, x).degrees + 360).truncatingRemainder(dividingBy: 360)
     }
 
+    /// Points along the great circle to `other`, including both ends.
+    public func greatCircle(to other: Coordinate, segments: Int = 64) -> [Coordinate] {
+        let total = distance(to: other)
+        guard total > 1, segments > 1 else { return [self, other] }
+        var points = [self]
+        var current = self
+        for step in 1..<segments {
+            // Re-aim each step: the bearing changes along a great circle.
+            let remaining = Double(segments - step + 1)
+            current = current.moved(by: current.distance(to: other) / remaining, bearing: current.bearing(to: other))
+            points.append(current)
+        }
+        points.append(other)
+        return points
+    }
+
     /// The point reached by travelling `meters` along the great circle starting at `bearing` degrees.
     public func moved(by meters: Double, bearing: Double) -> Coordinate {
         let d = meters / Self.earthRadiusMeters

@@ -46,6 +46,16 @@ picked.
 
 `runways.tsv` beside the airport table comes from the OurAirports runway file.
 
+## Import and export
+
+- Boarding passes: the barcode (IATA Resolution 792) holds the flight and day but no times or year. Paperplane takes
+  the nearest matching date and asks you to check the times
+- Wallet passes (`.pkpass`), photos and PDFs are read for that barcode. Signatures are not verified
+- Calendar events and `.ics` files need both a flight number and two airport codes in the text
+- CSV needs a header row with flight number, from and to, plus either `Departure` (ISO 8601) or `Date` columns.
+  Imports from other apps' exports have not been tried with real export files
+- Everything is processed on the device
+
 ## How followed flights are matched to aircraft
 
 The free feeds have no flight assignments. Paperplane converts the flight number to a likely callsign (`AS65` to

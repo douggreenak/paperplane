@@ -17,6 +17,21 @@ public enum MapAppearance: String, CaseIterable, Sendable {
     }
 }
 
+/// Where the camera sits while following an aircraft in 3D.
+public enum FollowView: String, CaseIterable, Sendable {
+    case overhead
+    case chase
+    case cockpit
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .overhead: "Overhead"
+        case .chase: "Chase"
+        case .cockpit: "Cockpit"
+        }
+    }
+}
+
 public struct LiveMapView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
@@ -26,12 +41,19 @@ public struct LiveMapView: View {
     @State private var isVisible = false
     @State private var sheet: Sheet?
     @State private var cardHeight: CGFloat = 0
+    /// The aircraft and view the camera has already jumped to.
+    @State private var arrived: String?
+    /// Degrees the map is rotated. Markers are drawn in screen space, so they have to allow for it.
+    @State private var mapHeading = 0.0
     @AppStorage("mapAppearance") private var appearance = MapAppearance.standard
     @AppStorage("showsNight") private var showsNight = false
+    @AppStorage("shows3D") private var shows3D = false
+    @AppStorage("followView") private var followView = FollowView.overhead
+    @AppStorage("watchlist") private var watchlist = "[]"
     private let units: UnitSystem
 
     private enum Sheet: String, Identifiable {
-        case search, filters, nearby
+        case search, filters, nearby, watchlist, emergencies
         var id: String { rawValue }
     }
 
@@ -49,11 +71,24 @@ public struct LiveMapView: View {
                 .onChange(of: timeline.date) { follow(at: timeline.date) }
         }
         .overlay(alignment: .top) {
-            if let warning = model.warning {
-                GlassPill(warning, systemImage: "exclamationmark.triangle")
-                    .padding(.top, Spacing.small)
-                    .padding(.horizontal, 64)
+            VStack(spacing: Spacing.small) {
+                if !model.emergencies.isEmpty {
+                    Button {
+                        sheet = .emergencies
+                    } label: {
+                        GlassPill(
+                            "\(model.emergencies.count) squawking emergency",
+                            systemImage: "exclamationmark.octagon.fill")
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Palette.disrupted)
+                }
+                if let warning = model.warning {
+                    GlassPill(warning, systemImage: "exclamationmark.triangle")
+                }
             }
+            .padding(.top, Spacing.small)
+            .padding(.horizontal, 64)
         }
         .overlay(alignment: .topTrailing) { controls }
         .overlay(alignment: .bottom) {
@@ -70,6 +105,8 @@ public struct LiveMapView: View {
             case .search: SearchView(model: model)
             case .filters: FilterView(filter: $model.filter, units: units)
             case .nearby: NearbyView(model: model, location: location, units: units)
+            case .watchlist: WatchlistView(model: model)
+            case .emergencies: EmergencyView(model: model)
             }
         }
         .onAppear { isVisible = true }
@@ -87,6 +124,8 @@ public struct LiveMapView: View {
             await model.run()
         }
         .task(id: model.selection) { await model.loadDetails() }
+        .onChange(of: shows3D) { tilt() }
+        .task { if shows3D { tilt() } }
     }
 
     private var isActive: Bool { isVisible && scenePhase != .background }
@@ -101,11 +140,19 @@ public struct LiveMapView: View {
                     model.filter.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease"
                 ) { sheet = .filters }
                 control("Nearby", "location") { sheet = .nearby }
+                control("Watchlist", "star") { sheet = .watchlist }
                 Menu {
                     Picker("Map style", selection: $appearance) {
                         ForEach(MapAppearance.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                     Toggle("Day and night", isOn: $showsNight)
+                    Toggle("3D terrain", isOn: $shows3D)
+                    if shows3D {
+                        Picker("Following view", selection: $followView) {
+                            ForEach(FollowView.allCases, id: \.self) { Text($0.title).tag($0) }
+                        }
+                    }
+                    Button("Emergencies", systemImage: "exclamationmark.octagon") { sheet = .emergencies }
                 } label: {
                     Label("Map options", systemImage: "square.3.layers.3d")
                         .labelStyle(.iconOnly)
@@ -119,6 +166,8 @@ public struct LiveMapView: View {
             }
         }
         .padding(Spacing.medium)
+        // Leaves room for the compass, which appears when the map is rotated.
+        .padding(.top, abs(mapHeading) > 0.5 ? 52 : 0)
     }
 
     private func control(_ title: LocalizedStringKey, _ symbol: String, action: @escaping () -> Void) -> some View {
@@ -138,6 +187,7 @@ public struct LiveMapView: View {
             return copy
         }
         let items = Clustering.items(for: projected, in: model.viewport, selected: model.selection)
+        let watched = Set(Watchlist(json: watchlist).items.map(\.icao24))
         return Map(position: $camera) {
             if showsNight {
                 // The line moves slowly, so only recompute it each minute.
@@ -171,7 +221,11 @@ public struct LiveMapView: View {
                 switch item {
                 case .aircraft(let state):
                     Annotation(state.callsign ?? "", coordinate: CLLocationCoordinate2D(state.coordinate)) {
-                        AircraftMarker(state: state, isSelected: state.id == model.selection) {
+                        AircraftMarker(
+                            state: state, isSelected: state.id == model.selection,
+                            isWatched: watched.contains(state.id),
+                            mapHeading: mapHeading
+                        ) {
                             model.selection = state.id
                         }
                     }
@@ -186,7 +240,7 @@ public struct LiveMapView: View {
                 }
             }
         }
-        .mapStyle(appearance == .satellite ? .hybrid : .standard)
+        .mapStyle(style)
         // Keeps the camera's centre, and so the selected aircraft, clear of the detail card.
         .safeAreaPadding(.bottom, model.selected == nil ? 0 : cardHeight)
         .mapControls {
@@ -195,23 +249,60 @@ public struct LiveMapView: View {
         }
         .environment(\.colorScheme, appearance == .dark ? .dark : colorScheme)
         .onMapCameraChange(frequency: .onEnd) { context in
+            mapHeading = context.camera.heading
             model.updateViewport(BoundingBox(context.region))
         }
     }
 
+    private var style: MapStyle {
+        let elevation: MapStyle.Elevation = shows3D ? .realistic : .automatic
+        return appearance == .satellite ? .hybrid(elevation: elevation) : .standard(elevation: elevation)
+    }
+
+    /// Switches the camera between a flat view and a tilted one over the same spot.
+    private func tilt() {
+        let center = CLLocationCoordinate2D(model.viewport.center)
+        withAnimation {
+            if shows3D {
+                let height = model.viewport.latitudeSpan * 111_000
+                camera = .camera(
+                    MapCamera(centerCoordinate: center, distance: max(5000, height * 0.9), heading: 0, pitch: 60))
+            } else {
+                camera = .region(MKCoordinateRegion(model.viewport))
+            }
+        }
+    }
+
     private func follow(at date: Date) {
-        guard model.isFollowing, let state = model.selected else { return }
-        let target = state.projectedCoordinate(at: date)
-        withAnimation(.linear(duration: 1)) {
-            camera = .region(
+        guard model.isFollowing, let state = model.selected else {
+            arrived = nil
+            return
+        }
+        let position = state.projectedCoordinate(at: date)
+        let next: MapCameraPosition
+        if shows3D && followView != .overhead {
+            let heading = state.track ?? 0
+            // The cockpit view looks ahead of the aircraft from close in. MapKit cameras can't sit at altitude.
+            let cockpit = followView == .cockpit
+            next = .camera(
+                MapCamera(
+                    centerCoordinate: CLLocationCoordinate2D(
+                        cockpit ? position.moved(by: 4000, bearing: heading) : position),
+                    distance: cockpit ? 3000 : 12_000, heading: heading, pitch: cockpit ? 80 : 65))
+        } else {
+            next = .region(
                 MKCoordinateRegion(
-                    center: CLLocationCoordinate2D(target),
+                    center: CLLocationCoordinate2D(position),
                     span: MKCoordinateSpan(
-                        latitudeDelta: model.viewport.latitudeSpan,
-                        longitudeDelta: model.viewport.longitudeSpan
-                    )
-                )
-            )
+                        latitudeDelta: model.viewport.latitudeSpan, longitudeDelta: model.viewport.longitudeSpan)))
+        }
+        // Jump there first: an animation from far away is restarted by the next tick and never arrives.
+        let pose = "\(state.id.value) \(shows3D) \(followView.rawValue)"
+        if arrived == pose {
+            withAnimation(.linear(duration: 0.8)) { camera = next }
+        } else {
+            camera = next
+            arrived = pose
         }
     }
 
@@ -224,22 +315,35 @@ public struct LiveMapView: View {
 private struct AircraftMarker: View {
     let state: AircraftState
     let isSelected: Bool
+    let isWatched: Bool
+    let mapHeading: Double
     let select: () -> Void
 
     var body: some View {
         Button(action: select) {
             Image(systemName: symbol)
                 .font(.system(size: size))
-                .foregroundStyle(isSelected ? Palette.aircraftSelected : Palette.aircraft)
+                .foregroundStyle(tint)
                 .shadow(color: .black.opacity(0.6), radius: 1)
                 // The airplane symbol points east; track is measured from north.
-                .rotationEffect(.degrees(rotates ? (state.track ?? 0) - 90 : 0))
+                .rotationEffect(.degrees(rotates ? (state.track ?? 0) - 90 - mapHeading : 0))
                 .frame(width: 32, height: 32)
+                .background {
+                    if state.emergency != nil {
+                        Circle().stroke(Palette.disrupted, lineWidth: 3)
+                    }
+                }
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(state.callsign ?? state.id.value)
+        .accessibilityValue(state.emergency?.title ?? (isWatched ? "Watched" : ""))
         .accessibilityIdentifier("aircraftMarker")
+    }
+
+    private var tint: Color {
+        if isSelected || state.emergency != nil { return Palette.aircraftSelected }
+        return isWatched ? Palette.watched : Palette.aircraft
     }
 
     private var rotates: Bool { symbol == "airplane" }
