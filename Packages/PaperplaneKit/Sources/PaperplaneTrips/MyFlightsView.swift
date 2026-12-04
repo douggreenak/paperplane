@@ -7,6 +7,7 @@ import SwiftUI
 public struct MyFlightsView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \FollowedFlight.departure) private var records: [FollowedFlight]
+    @State private var selected: UUID?
     @State private var path = NavigationPath()
     @State private var isAdding = false
     @State private var showsTrips = false
@@ -23,18 +24,14 @@ public struct MyFlightsView: View {
     }
 
     public var body: some View {
-        NavigationStack(path: $path) {
+        // Two columns where there's room; a single stack on a phone.
+        NavigationSplitView {
             TimelineView(.periodic(from: .now, by: 60)) { timeline in
                 list(at: timeline.date)
             }
             .navigationTitle("My Flights")
+            .navigationSplitViewColumnWidth(min: 300, ideal: 360)
             .modifier(ImportExportMenu(services: services))
-            .navigationDestination(for: UUID.self) { id in
-                FlightDetailView(id: id, services: services, units: units)
-            }
-            .navigationDestination(for: Airport.self) { airport in
-                AirportPage(airport: airport, services: services.airportPages, units: units)
-            }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Add Flight", systemImage: "plus") { isAdding = true }
@@ -59,6 +56,25 @@ public struct MyFlightsView: View {
             .sheet(isPresented: $showsTrips) {
                 TripsView()
             }
+        } detail: {
+            NavigationStack(path: $path) {
+                Group {
+                    if let selected {
+                        FlightDetailView(id: selected, services: services, units: units)
+                            .id(selected)
+                    } else {
+                        ContentUnavailableView("Select a Flight", systemImage: "airplane")
+                    }
+                }
+                .navigationDestination(for: Airport.self) { airport in
+                    AirportPage(airport: airport, services: services.airportPages, units: units)
+                }
+            }
+        }
+        .onChange(of: selected) { path = NavigationPath() }
+        // A deleted flight leaves nothing to show.
+        .onChange(of: records.map(\.flightID)) {
+            if let id = selected, !records.contains(where: { $0.flightID == id }) { selected = nil }
         }
     }
 
@@ -75,7 +91,7 @@ public struct MyFlightsView: View {
                     .buttonStyle(.glassProminent)
             }
         } else {
-            List {
+            List(selection: $selected) {
                 section("Upcoming", sections.upcoming, now: now)
                 section("Past", sections.past, now: now)
             }

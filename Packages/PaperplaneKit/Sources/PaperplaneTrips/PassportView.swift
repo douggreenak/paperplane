@@ -9,6 +9,7 @@ import SwiftUI
 public struct PassportView: View {
     @Query private var records: [FollowedFlight]
     @State private var year: Int?
+    @State private var reviewing: Int?
     private let units: UnitSystem
 
     public init(units: UnitSystem = .aviation) {
@@ -30,6 +31,11 @@ public struct PassportView: View {
                 }
             }
             .navigationTitle("Passport")
+            .sheet(isPresented: Binding(get: { reviewing != nil }, set: { if !$0 { reviewing = nil } })) {
+                if let reviewing, let review = YearInReview(flights, year: reviewing) {
+                    YearInReviewView(review: review, units: units)
+                }
+            }
         }
     }
 
@@ -41,6 +47,9 @@ public struct PassportView: View {
             }
             Section {
                 totals(stats)
+                if let year, years.contains(year) {
+                    Button("\(String(year)) in review", systemImage: "sparkles") { reviewing = year }
+                }
             }
             Section("Where you've flown") {
                 FlightMap(flights: stats.flights)

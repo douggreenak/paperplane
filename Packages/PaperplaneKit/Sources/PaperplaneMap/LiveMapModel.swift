@@ -33,6 +33,17 @@ public final class LiveMapModel {
     public private(set) var airspace: [AirspaceArea] = []
     public private(set) var layerWarning: String?
 
+    /// What has been seen this session.
+    public private(set) var recorder = TrafficRecorder()
+    /// The moment being replayed. Nil when showing live traffic.
+    public var replayTime: Date? {
+        didSet {
+            if replayTime != nil && oldValue == nil {
+                selection = nil
+            }
+        }
+    }
+
     private var history: Track?
     private let layerSource: (any MapLayerSource)?
     private var trails: [ICAO24: Track] = [:]
@@ -73,8 +84,13 @@ public final class LiveMapModel {
 
     /// Aircraft passing the filter. The selection is always included.
     public var filtered: [AircraftState] {
-        guard filter.isActive else { return Array(aircraft.values) }
-        return aircraft.values.filter { $0.id == selection || filter.matches($0) }
+        let shown = replayTime.map(recorder.aircraft(at:)) ?? Array(aircraft.values)
+        guard filter.isActive else { return shown }
+        return shown.filter { $0.id == selection || filter.matches($0) }
+    }
+
+    public func startReplay() {
+        replayTime = recorder.span?.lowerBound
     }
 
     /// The selected aircraft's path: provider history plus what has been observed since.
@@ -301,6 +317,7 @@ public final class LiveMapModel {
             aircraft = aircraft.filter { $0.value.positionTime >= cutoff || $0.key == selection }
             trails = trails.filter { aircraft[$0.key] != nil }
             lastUpdate = snapshot.fetchedAt
+            recorder.record(Array(aircraft.values), at: snapshot.fetchedAt)
             if !snapshot.isComplete {
                 warning = "Zoom in to see all traffic"
             } else if !snapshot.failures.isEmpty {

@@ -96,7 +96,10 @@ public struct LiveMapView: View {
         }
         .overlay(alignment: .topTrailing) { controls }
         .overlay(alignment: .bottom) {
-            if let state = model.selected {
+            if model.replayTime != nil, let span = model.recorder.span {
+                ReplayBar(span: span, time: Binding(get: { model.replayTime }, set: { model.replayTime = $0 }))
+                    .padding(Spacing.medium)
+            } else if let state = model.selected {
                 AircraftDetailCard(model: model, state: state, units: units)
                     .padding(Spacing.medium)
                     .onGeometryChange(for: CGFloat.self, of: \.size.height) { cardHeight = $0 }
@@ -180,6 +183,8 @@ public struct LiveMapView: View {
                         }
                     }
                     Button("Emergencies", systemImage: "exclamationmark.octagon") { sheet = .emergencies }
+                    Button("Replay", systemImage: "clock.arrow.circlepath") { model.startReplay() }
+                        .disabled(model.recorder.span == nil)
                 } label: {
                     Label("Map options", systemImage: "square.3.layers.3d")
                         .labelStyle(.iconOnly)
@@ -208,11 +213,15 @@ public struct LiveMapView: View {
     }
 
     private func map(at date: Date) -> some View {
-        let projected = model.filtered.map { state in
-            var copy = state
-            copy.coordinate = state.projectedCoordinate(at: date)
-            return copy
-        }
+        // Replayed positions are already advanced to the replay time.
+        let projected =
+            model.replayTime != nil
+            ? model.filtered
+            : model.filtered.map { state in
+                var copy = state
+                copy.coordinate = state.projectedCoordinate(at: date)
+                return copy
+            }
         let items = Clustering.items(for: projected, in: model.viewport, selected: model.selection)
         let watched = Set(Watchlist(json: watchlist).items.map(\.icao24))
         return Map(position: $camera) {
@@ -259,7 +268,8 @@ public struct LiveMapView: View {
                             mapHeading: mapHeading,
                             units: units
                         ) {
-                            model.selection = state.id
+                            // Details are about now, so they stay closed during a replay.
+                            if model.replayTime == nil { model.selection = state.id }
                         }
                     }
                     .annotationTitles(.hidden)

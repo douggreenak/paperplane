@@ -188,3 +188,45 @@ struct PerformanceTests {
         #expect(elapsed < .seconds(1))
     }
 }
+
+@MainActor
+struct ReplayTests {
+    private func state(_ id: String, at time: Date) -> AircraftState {
+        AircraftState(
+            aircraft: Aircraft(icao24: ICAO24(id)!), coordinate: Coordinate(latitude: 0, longitude: 0),
+            groundSpeed: 100, track: 90, positionTime: time, source: .mock)
+    }
+
+    @Test func recorderKeepsARecentWindowAndAdvancesPositions() {
+        var recorder = TrafficRecorder(duration: 100, limit: 3)
+        let start = Date(timeIntervalSince1970: 1000)
+        recorder.record([state("000001", at: start)], at: start)
+        #expect(recorder.span == nil)
+        recorder.record([], at: start)
+        #expect(recorder.frames.count == 1)
+        for offset in [20.0, 40, 60] {
+            let time = start.addingTimeInterval(offset)
+            recorder.record([state("000002", at: time)], at: time)
+        }
+        #expect(recorder.frames.count == 3)
+        #expect(recorder.span == start.addingTimeInterval(20)...start.addingTimeInterval(60))
+        let between = recorder.aircraft(at: start.addingTimeInterval(30))
+        #expect(between.map(\.id.value) == ["000002"] && between[0].coordinate.longitude > 0)
+        recorder.record([], at: start.addingTimeInterval(500))
+        #expect(recorder.frames.count == 1)
+    }
+
+    @Test func replayShowsTheRecordingAndDropsTheSelection() {
+        let model = LiveMapModel(provider: MockProvider(count: 1), region: .world)
+        let start = Date(timeIntervalSince1970: 1000)
+        model.apply(.success(AircraftSnapshot(aircraft: [state("000001", at: start)], fetchedAt: start)))
+        let later = start.addingTimeInterval(200)
+        model.apply(.success(AircraftSnapshot(aircraft: [state("000002", at: later)], fetchedAt: later)))
+        #expect(model.filtered.map(\.id.value) == ["000002"])
+        model.selection = ICAO24("000002")
+        model.startReplay()
+        #expect(model.selection == nil && model.filtered.map(\.id.value) == ["000001"])
+        model.replayTime = nil
+        #expect(model.filtered.map(\.id.value) == ["000002"])
+    }
+}

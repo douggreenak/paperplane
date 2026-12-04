@@ -6,6 +6,7 @@ public struct AirportsView: View {
     @AppStorage(SavedAirports.key) private var saved = ""
     @State private var text = ""
     @State private var results: [Airport] = []
+    @State private var selected: Airport?
     private let services: AirportServices
     private let units: UnitSystem
 
@@ -15,8 +16,8 @@ public struct AirportsView: View {
     }
 
     public var body: some View {
-        NavigationStack {
-            List {
+        NavigationSplitView {
+            List(selection: $selected) {
                 if text.isEmpty {
                     let airports = SavedAirports(storage: saved).codes.compactMap {
                         services.airports.airport(code: $0)
@@ -41,8 +42,15 @@ public struct AirportsView: View {
             .autocorrectionDisabled()
             .onChange(of: text) { results = services.airports.search(text) }
             .navigationTitle("Airports")
-            .navigationDestination(for: Airport.self) { airport in
-                AirportPage(airport: airport, services: services, units: units)
+            .navigationSplitViewColumnWidth(min: 300, ideal: 360)
+        } detail: {
+            NavigationStack {
+                if let selected {
+                    AirportPage(airport: selected, services: services, units: units)
+                        .id(selected)
+                } else {
+                    ContentUnavailableView("Select an Airport", systemImage: "building.2")
+                }
             }
         }
     }
