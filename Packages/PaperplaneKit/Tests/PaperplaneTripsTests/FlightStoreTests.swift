@@ -51,4 +51,33 @@ struct FlightStoreTests {
         #expect(try store.cachedPayload(forKey: "k", now: now) == Data([2]))
         #expect(try store.cachedPayload(forKey: "k", now: now + 11) == nil)
     }
+
+    @Test func tripsHoldFlightsAndSurviveEdits() throws {
+        var one = flight("AS1", departing: 1)
+        try store.follow(one)
+        let trip = try store.createTrip(named: "Winter")
+        try store.assign(flight: one.id, to: trip)
+        try store.setNotes("window seat", flight: one.id)
+        one.status = .cancelled
+        try store.follow(one)
+
+        let record = try #require(try store.record(for: one.id))
+        #expect(record.notes == "window seat")
+        #expect(record.trip?.name == "Winter")
+
+        try store.delete(trip)
+        #expect(try store.trips().isEmpty)
+        #expect(try store.flights().count == 1)
+        #expect(try store.record(for: one.id)?.trip == nil)
+    }
+
+    @Test func splitsUpcomingAndPast() throws {
+        try store.follow(flight("OLD1", departing: 0))
+        try store.follow(flight("OLD2", departing: 100))
+        try store.follow(flight("NEW2", departing: 2_000_000))
+        try store.follow(flight("NEW1", departing: 1_000_000))
+        let sections = FlightSections(try store.flights(), now: Date(timeIntervalSince1970: 500_000))
+        #expect(sections.upcoming.map(\.record.number) == ["NEW1", "NEW2"])
+        #expect(sections.past.map(\.record.number) == ["OLD2", "OLD1"])
+    }
 }

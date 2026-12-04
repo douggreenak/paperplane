@@ -1,34 +1,126 @@
+import PaperplaneAirports
 import PaperplaneCore
 import PaperplaneUI
 import SwiftData
 import SwiftUI
 
-/// Placeholder for the My Flights tab. Adding flights arrives with issues #16 to #18.
 public struct MyFlightsView: View {
+    @Environment(\.modelContext) private var context
     @Query(sort: \FollowedFlight.departure) private var records: [FollowedFlight]
+    @State private var path = NavigationPath()
+    @State private var isAdding = false
+    @State private var showsTrips = false
+    private let services: FlightServices
+    private let units: UnitSystem
 
-    public init() {}
+    public init(services: FlightServices, units: UnitSystem = .aviation) {
+        self.services = services
+        self.units = units
+    }
 
     public var body: some View {
-        NavigationStack {
-            Group {
-                if records.isEmpty {
-                    ContentUnavailableView(
-                        "No Flights Yet",
-                        systemImage: "airplane.departure",
-                        description: Text("Adding flights is coming in a later phase.")
-                    )
-                } else {
-                    List(records) { record in
-                        VStack(alignment: .leading, spacing: Spacing.xSmall) {
-                            Text(record.number).font(.headline)
-                            Text(record.departure, format: .dateTime.month().day().hour().minute())
-                                .foregroundStyle(.secondary)
-                        }
+        NavigationStack(path: $path) {
+            TimelineView(.periodic(from: .now, by: 60)) { timeline in
+                list(at: timeline.date)
+            }
+            .navigationTitle("My Flights")
+            .navigationDestination(for: UUID.self) { id in
+                FlightDetailView(id: id, services: services, units: units)
+            }
+            .navigationDestination(for: Airport.self) { airport in
+                AirportPage(airport: airport, services: services.airportPages, units: units)
+            }
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Add Flight", systemImage: "plus") { isAdding = true }
+                        .keyboardShortcut("n")
+                }
+                ToolbarItem {
+                    Button("Trips", systemImage: "suitcase") { showsTrips = true }
+                }
+            }
+            .sheet(isPresented: $isAdding) {
+                FlightEditor(services: services)
+            }
+            .sheet(isPresented: $showsTrips) {
+                TripsView()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func list(at now: Date) -> some View {
+        let sections = FlightSections(records, now: now)
+        if records.isEmpty {
+            ContentUnavailableView {
+                Label("No Flights Yet", systemImage: "airplane.departure")
+            } description: {
+                Text("Add a flight to follow it.")
+            } actions: {
+                Button("Add Flight") { isAdding = true }
+                    .buttonStyle(.glassProminent)
+            }
+        } else {
+            List {
+                section("Upcoming", sections.upcoming, now: now)
+                section("Past", sections.past, now: now)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func section(_ title: LocalizedStringKey, _ items: [FlightItem], now: Date) -> some View {
+        if !items.isEmpty {
+            Section(title) {
+                ForEach(items) { item in
+                    NavigationLink(value: item.id) {
+                        FlightRow(item: item, now: now)
+                    }
+                    .swipeActions {
+                        Button("Delete", systemImage: "trash", role: .destructive) { delete(item.id) }
+                    }
+                    .contextMenu {
+                        Button("Delete", systemImage: "trash", role: .destructive) { delete(item.id) }
                     }
                 }
             }
-            .navigationTitle("My Flights")
         }
+    }
+
+    private func delete(_ id: UUID) {
+        try? FlightStore(context: context).unfollow(id: id)
+    }
+}
+
+struct FlightRow: View {
+    let item: FlightItem
+    let now: Date
+
+    var body: some View {
+        let flight = item.flight
+        VStack(alignment: .leading, spacing: Spacing.xSmall) {
+            HStack {
+                Text("\(flight.origin.airport.code) → \(flight.destination.airport.code)")
+                    .font(.headline)
+                Spacer()
+                StatusBadge(flight.expectedStatus(at: now))
+            }
+            if let departure = flight.departureTime {
+                Text(
+                    "\(flight.number) · \(FlightFormat.day(departure, at: flight.origin.airport)) · "
+                        + FlightFormat.time(departure, at: flight.origin.airport)
+                )
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                if departure > now && flight.status != .cancelled {
+                    Text("Departs \(departure, format: .relative(presentation: .named))")
+                        .font(.caption)
+                }
+            }
+            if let trip = item.record.trip {
+                Label(trip.name, systemImage: "suitcase").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }

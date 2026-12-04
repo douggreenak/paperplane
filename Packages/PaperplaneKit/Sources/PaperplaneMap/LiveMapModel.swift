@@ -161,6 +161,18 @@ public final class LiveMapModel {
         return (try? await directory.airlines(code: code)) ?? []
     }
 
+    // MARK: - About
+
+    /// Registry and airline details. Fails only if the registry can't be reached.
+    public func about(_ state: AircraftState) async throws -> (record: AircraftRecord?, airline: Airline?) {
+        guard let directory else { return (nil, nil) }
+        var airline: Airline?
+        if let code = state.callsign.flatMap(SearchTerm.airlineDesignator(inCallsign:)) {
+            airline = try? await directory.airlines(code: code).first
+        }
+        return (try await directory.record(of: state.id), airline)
+    }
+
     // MARK: - Nearby
 
     /// Airborne aircraft within `radius` meters, closest first.

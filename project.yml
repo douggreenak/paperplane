@@ -21,6 +21,8 @@ targets:
         product: PaperplaneMap
       - package: PaperplaneKit
         product: PaperplaneTrips
+      - package: PaperplaneKit
+        product: PaperplaneAirports
     info:
       path: App/Info.plist
       properties:

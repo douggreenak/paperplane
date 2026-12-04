@@ -8,6 +8,7 @@ struct AircraftDetailCard: View {
     let state: AircraftState
     let units: UnitSystem
     @State private var showsGraph = false
+    @State private var showsAbout = false
 
     var body: some View {
         GlassCard {
@@ -54,6 +55,7 @@ struct AircraftDetailCard: View {
         .frame(maxWidth: 440)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("aircraftCard")
+        .sheet(isPresented: $showsAbout) { AircraftAboutView(model: model, state: state) }
     }
 
     private var header: some View {
@@ -66,6 +68,10 @@ struct AircraftDetailCard: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
+            Button("About this aircraft", systemImage: "info") { showsAbout = true }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
             Button("Close", systemImage: "xmark") { model.selection = nil }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.glass)

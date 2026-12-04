@@ -14,6 +14,11 @@ public struct SearchTerm: Hashable, Sendable {
         return (String(match.1), String(match.2))
     }
 
+    /// The ICAO airline code leading a callsign such as `ASA65`. Nil for registrations used as callsigns.
+    public static func airlineDesignator(inCallsign callsign: String) -> String? {
+        callsign.uppercased().wholeMatch(of: /([A-Z]{3})[0-9][A-Z0-9]*/).map { String($0.1) }
+    }
+
     private var compact: String { text.filter { !$0.isWhitespace } }
 
     /// Worldwide lookups worth trying, most likely first. Flight numbers still need their IATA code

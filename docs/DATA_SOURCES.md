@@ -25,12 +25,32 @@ Polling both feeds every 20 seconds uses up a day's allowance in roughly 2 to 3 
 
 | Source | Used for | Notes |
 |---|---|---|
-| adsbdb.com | Route and airline by callsign | Free, crowd-sourced. Shows the usual route for a callsign, which can be wrong for today's flight |
+| adsbdb.com | Route and airline by callsign, registry entry by ICAO 24 | Free, crowd-sourced. Shows the usual route for a callsign, which can be wrong for today's flight |
 | OpenSky `/tracks/all` | Path flown so far | Marked experimental by OpenSky, no speed values. Charged as 4 credits here |
 | adsb.lol `/v2/callsign`, `/reg`, `/type` | Worldwide search | Counts against the 500 daily requests. Only finds aircraft currently being received |
 | Apple `MKLocalSearch` | Airport search | Stand-in until the airport database (#24) |
 
 Selecting an aircraft costs about 4 OpenSky credits.
+
+## Bundled airport table
+
+`Packages/PaperplaneKit/Sources/PaperplaneCore/Resources/airports.tsv` holds airports with an IATA code, built by
+`scripts/build_airports.py` from OurAirports (public domain) with time zones from OpenFlights (ODbL). On 2026-12-03:
+8,953 airports, of which 3,576 had no OpenFlights time zone. Those are looked up with Apple's reverse geocoder when
+picked.
+
+| Source | Used for | Notes |
+|---|---|---|
+| aviationweather.gov `/api/data/metar`, `/taf` | Airport weather | Free. Answers 204 for stations that don't report. Cached 5 minutes |
+| nasstatus.faa.gov `/api/airport-status-information` | US delays, ground stops, closures | XML, US airports only. Many "closures" restrict only some traffic. Cached 2 minutes |
+
+`runways.tsv` beside the airport table comes from the OurAirports runway file.
+
+## How followed flights are matched to aircraft
+
+The free feeds have no flight assignments. Paperplane converts the flight number to a likely callsign (`AS65` to
+`ASA65`), or uses a tail number the user typed, and rejects aircraft far from the route. Airlines don't always use the
+matching callsign, so some flights won't be found. An open flight is checked once a minute.
 
 ## Schedules, gates, delays, history
 

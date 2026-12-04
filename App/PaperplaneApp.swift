@@ -1,3 +1,4 @@
+import PaperplaneAirports
 import PaperplaneCore
 import PaperplaneMap
 import PaperplaneTrips
@@ -10,6 +11,7 @@ struct PaperplaneApp: App {
     private let container: ModelContainer
     private let liveProvider: any FlightDataProvider = MergedProvider([ReadsbProvider.adsbLol(), OpenSkyProvider()])
     private let directory: any RouteDirectory = ADSBDBDirectory()
+    private let airportInfo: any AirportInfoSource = PublicAirportInfo()
 
     init() {
         do {
@@ -23,7 +25,7 @@ struct PaperplaneApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView(liveProvider: liveProvider, directory: directory)
+            RootView(liveProvider: liveProvider, directory: directory, airportInfo: airportInfo)
         }
         .modelContainer(container)
     }
@@ -32,6 +34,7 @@ struct PaperplaneApp: App {
 struct RootView: View {
     let liveProvider: any FlightDataProvider
     let directory: any RouteDirectory
+    let airportInfo: any AirportInfoSource
     @AppStorage("units") private var units = UnitSystem.aviation
     @AppStorage("demoData") private var demoData = false
 
@@ -43,7 +46,12 @@ struct RootView: View {
                     .id(demoData)
             }
             Tab("My Flights", systemImage: "airplane.departure") {
-                MyFlightsView()
+                MyFlightsView(services: makeFlightServices(), units: units)
+                    .id(demoData)
+            }
+            Tab("Airports", systemImage: "building.2") {
+                AirportsView(services: makeAirportServices(), units: units)
+                    .id(demoData)
             }
             Tab("Settings", systemImage: "gearshape") {
                 SettingsView()
@@ -57,6 +65,21 @@ struct RootView: View {
 
     private func makeLocation() -> UserLocation {
         demoData ? UserLocation(fixed: Self.start) : UserLocation()
+    }
+
+    private func makeAirportServices() -> AirportServices {
+        demoData
+            ? AirportServices(info: MockAirportInfo(), traffic: MockProvider(center: Self.start))
+            : AirportServices(info: airportInfo, traffic: liveProvider)
+    }
+
+    private func makeFlightServices() -> FlightServices {
+        FlightServices(
+            tracker: demoData
+                ? FlightTracker(provider: MockProvider(center: Self.start), directory: MockRouteDirectory())
+                : FlightTracker(provider: liveProvider, directory: directory),
+            airportPages: makeAirportServices()
+        )
     }
 
     private func makeMapModel() -> LiveMapModel {
@@ -95,6 +118,10 @@ struct SettingsView: View {
                     Link("adsb.lol (ODbL)", destination: URL(string: "https://adsb.lol")!)
                     Link("The OpenSky Network", destination: URL(string: "https://opensky-network.org")!)
                     Link("adsbdb (routes and airlines)", destination: URL(string: "https://www.adsbdb.com")!)
+                    Link("OurAirports (airports)", destination: URL(string: "https://ourairports.com")!)
+                    Link("Weather: aviationweather.gov", destination: URL(string: "https://aviationweather.gov")!)
+                    Link("US airport status: FAA", destination: URL(string: "https://nasstatus.faa.gov")!)
+                    Link("OpenFlights time zones (ODbL)", destination: URL(string: "https://openflights.org/data")!)
                 }
                 Section("Development") {
                     NavigationLink("Component gallery") { ComponentGallery() }

@@ -1,0 +1,182 @@
+import PaperplaneAirports
+import PaperplaneCore
+import PaperplaneUI
+import SwiftData
+import SwiftUI
+
+struct FlightDetailView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @Query private var records: [FollowedFlight]
+    private let id: UUID
+    private let services: FlightServices
+    private let units: UnitSystem
+    @State private var isEditing = false
+    @State private var confirmsDelete = false
+
+    init(id: UUID, services: FlightServices, units: UnitSystem) {
+        self.id = id
+        self.services = services
+        self.units = units
+        _records = Query(filter: #Predicate<FollowedFlight> { $0.flightID == id })
+    }
+
+    var body: some View {
+        if let item = records.first.flatMap(FlightItem.init) {
+            content(item)
+        } else {
+            ContentUnavailableView("Flight Not Found", systemImage: "airplane")
+        }
+    }
+
+    private func content(_ item: FlightItem) -> some View {
+        let flight = item.flight
+        return TimelineView(.periodic(from: .now, by: 30)) { timeline in
+            let now = timeline.date
+            Form {
+                Section {
+                    header(flight, now: now)
+                }
+                if flight.isLiveTrackable(at: now) {
+                    LiveFlightSection(flight: flight, tracker: services.tracker, units: units)
+                } else if flight.isInboundTrackable(at: now) {
+                    InboundSection(flight: flight, tracker: services.tracker, units: units)
+                }
+                timelineSection(flight, now: now)
+                detailsSection(flight)
+                Section("Airports") {
+                    ForEach([flight.origin.airport, flight.destination.airport], id: \.self) { airport in
+                        NavigationLink(value: airport) { AirportRow(airport: airport) }
+                    }
+                }
+                Section("Notes") {
+                    NotesEditor(id: id, notes: item.record.notes)
+                }
+                Section {
+                    Button("Delete Flight", role: .destructive) { confirmsDelete = true }
+                }
+            }
+            .formStyle(.grouped)
+        }
+        .navigationTitle(flight.number)
+        .toolbar {
+            Button("Edit") { isEditing = true }
+        }
+        .sheet(isPresented: $isEditing) {
+            FlightEditor(services: services, flight: flight, tripID: item.record.trip?.id)
+        }
+        .confirmationDialog("Delete this flight?", isPresented: $confirmsDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                dismiss()
+                try? FlightStore(context: context).unfollow(id: id)
+            }
+        }
+    }
+
+    private func header(_ flight: Flight, now: Date) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.small) {
+            HStack {
+                Text(flight.airline?.name ?? "Flight").foregroundStyle(.secondary)
+                Spacer()
+                StatusBadge(flight.expectedStatus(at: now))
+            }
+            HStack(alignment: .top) {
+                endpoint(flight.origin, time: flight.departureTime, alignment: .leading)
+                Spacer()
+                VStack {
+                    Image(systemName: "airplane").foregroundStyle(.secondary)
+                    if let duration = flight.duration {
+                        Text(FlightFormat.duration(duration)).font(.caption)
+                    }
+                    Text(FlightFormat.distance(flight.distance, units: units))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                endpoint(flight.destination, time: flight.arrivalTime, alignment: .trailing)
+            }
+            Text("Status is estimated from the times you entered.")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func endpoint(_ end: FlightEndpoint, time: Date?, alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment) {
+            Text(end.airport.code).font(.largeTitle.bold())
+            if let time {
+                Text(FlightFormat.time(time, at: end.airport)).font(Typography.value)
+                Text(FlightFormat.day(time, at: end.airport)).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func timelineSection(_ flight: Flight, now: Date) -> some View {
+        Section("Timeline") {
+            ForEach(flight.timeline(at: now)) { event in
+                HStack {
+                    Image(systemName: event.isPast ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(event.isPast ? Palette.onTime : Palette.neutral)
+                    VStack(alignment: .leading) {
+                        Text(title(event.kind))
+                        Text(event.airport.name).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    VStack(alignment: .trailing) {
+                        Text(FlightFormat.time(event.time, at: event.airport))
+                        Text(event.time, format: .relative(presentation: .named))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private func title(_ kind: TimelineEvent.Kind) -> LocalizedStringKey {
+        switch kind {
+        case .boarding: "Boarding (assumed)"
+        case .departure: "Departure"
+        case .arrival: "Arrival"
+        }
+    }
+
+    @ViewBuilder
+    private func detailsSection(_ flight: Flight) -> some View {
+        let rows: [(LocalizedStringKey, String?)] = [
+            ("Departure terminal", flight.origin.terminal),
+            ("Departure gate", flight.origin.gate),
+            ("Arrival terminal", flight.destination.terminal),
+            ("Arrival gate", flight.destination.gate),
+            ("Baggage claim", flight.baggageClaim),
+            ("Tail number", flight.registration),
+        ]
+        if rows.contains(where: { $0.1 != nil }) {
+            Section("Details") {
+                ForEach(rows.indices, id: \.self) { index in
+                    if let value = rows[index].1 {
+                        LabeledContent(rows[index].0, value: value)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct NotesEditor: View {
+    @Environment(\.modelContext) private var context
+    let id: UUID
+    @State private var text: String
+
+    init(id: UUID, notes: String) {
+        self.id = id
+        _text = State(initialValue: notes)
+    }
+
+    var body: some View {
+        TextField("Seat, confirmation code, reminders", text: $text, axis: .vertical)
+            .lineLimit(2...8)
+            .onChange(of: text) { try? FlightStore(context: context).setNotes(text, flight: id) }
+    }
+}

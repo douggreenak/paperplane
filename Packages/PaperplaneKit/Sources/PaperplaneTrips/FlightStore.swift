@@ -41,6 +41,42 @@ public struct FlightStore {
         return record
     }
 
+    public func setNotes(_ notes: String, flight id: UUID) throws {
+        guard let record = try record(for: id) else { return }
+        record.notes = notes
+        try context.save()
+    }
+
+    // MARK: - Trips
+
+    @discardableResult
+    public func createTrip(named name: String) throws -> Trip {
+        let trip = Trip(name: name)
+        context.insert(trip)
+        try context.save()
+        return trip
+    }
+
+    public func trips() throws -> [Trip] {
+        try context.fetch(FetchDescriptor<Trip>(sortBy: [SortDescriptor(\.createdAt, order: .reverse)]))
+    }
+
+    /// Moves a flight into a trip, or out of any trip when `trip` is nil.
+    public func assign(flight id: UUID, to trip: Trip?) throws {
+        guard let record = try record(for: id) else { return }
+        record.trip = trip
+        try context.save()
+    }
+
+    /// Deletes the trip but keeps its flights.
+    public func delete(_ trip: Trip) throws {
+        for flight in trip.flights ?? [] { flight.trip = nil }
+        context.delete(trip)
+        try context.save()
+    }
+
+    // MARK: - Removing flights
+
     public func unfollow(id: UUID) throws {
         guard let record = try record(for: id) else { return }
         context.delete(record)
@@ -52,7 +88,7 @@ public struct FlightStore {
         try context.fetch(FetchDescriptor<FollowedFlight>(sortBy: [SortDescriptor(\.departure)]))
     }
 
-    private func record(for id: UUID) throws -> FollowedFlight? {
+    public func record(for id: UUID) throws -> FollowedFlight? {
         var descriptor = FetchDescriptor<FollowedFlight>(predicate: #Predicate { $0.flightID == id })
         descriptor.fetchLimit = 1
         return try context.fetch(descriptor).first

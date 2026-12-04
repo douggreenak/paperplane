@@ -15,10 +15,22 @@ public struct FlightRoute: Hashable, Sendable {
     }
 }
 
+/// A registry entry for one airframe.
+public struct AircraftRecord: Hashable, Sendable {
+    public var registration: String?
+    public var manufacturer: String?
+    public var model: String?
+    public var typeCode: String?
+    public var owner: String?
+    public var country: String?
+}
+
 /// Looks up where a callsign usually flies, and which airline a code belongs to.
 public protocol RouteDirectory: Sendable {
     func route(callsign: String) async throws -> FlightRoute?
     func airlines(code: String) async throws -> [Airline]
+    /// Nil when the airframe isn't in the registry.
+    func record(of icao24: ICAO24) async throws -> AircraftRecord?
 }
 
 /// adsbdb.com, a free crowd-sourced database. Routes are typical ones, not today's filed plan.
@@ -53,6 +65,41 @@ public actor ADSBDBDirectory: RouteDirectory {
         } catch HTTPError.status(404) {
             return []
         }
+    }
+
+    public func record(of icao24: ICAO24) async throws -> AircraftRecord? {
+        // Non-ICAO addresses aren't registered.
+        guard !icao24.value.hasPrefix("~") else { return nil }
+        do {
+            return try Self.decodeRecord(
+                try await client.get(baseURL.appending(path: "aircraft/\(icao24.value)")).body)
+        } catch HTTPError.status(404) {
+            return nil
+        }
+    }
+
+    static func decodeRecord(_ data: Data) throws -> AircraftRecord {
+        let body = try JSONDecoder().decode(Envelope<RecordBody>.self, from: data).response.aircraft
+        return AircraftRecord(
+            registration: body.registration?.nonBlank,
+            manufacturer: body.manufacturer?.nonBlank,
+            model: body.type?.nonBlank,
+            typeCode: body.icao_type?.nonBlank,
+            owner: body.registered_owner?.nonBlank,
+            country: body.registered_owner_country_name?.nonBlank
+        )
+    }
+
+    private struct RecordBody: Decodable {
+        struct Entry: Decodable {
+            var type: String?
+            var icao_type: String?
+            var manufacturer: String?
+            var registration: String?
+            var registered_owner: String?
+            var registered_owner_country_name: String?
+        }
+        var aircraft: Entry
     }
 
     private static func identifier(_ raw: String) -> String {
@@ -91,7 +138,11 @@ public actor ADSBDBDirectory: RouteDirectory {
         var name: String
         var icao: String?
         var iata: String?
-        var model: Airline { Airline(iata: iata, icao: icao, name: name) }
+        var country: String?
+        var callsign: String?
+        var model: Airline {
+            Airline(iata: iata, icao: icao, name: name, country: country, radioCallsign: callsign)
+        }
     }
 
     private struct AirportBody: Decodable {
@@ -128,6 +179,12 @@ public struct MockRouteDirectory: RouteDirectory {
                 iata: "SEA", icao: "KSEA", name: "Seattle-Tacoma International", city: "Seattle",
                 coordinate: Coordinate(latitude: 47.449, longitude: -122.3093))
         )
+    }
+
+    public func record(of icao24: ICAO24) async throws -> AircraftRecord? {
+        AircraftRecord(
+            registration: "N100PP", manufacturer: "Boeing", model: "737-800", typeCode: "B738",
+            owner: "Paperplane Air", country: "United States")
     }
 
     public func airlines(code: String) async throws -> [Airline] {

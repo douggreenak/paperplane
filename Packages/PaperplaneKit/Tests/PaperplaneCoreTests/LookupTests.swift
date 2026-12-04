@@ -27,6 +27,24 @@ struct LookupTests {
         #expect(try ADSBDBDirectory.decodeAirlines(try fixture("adsbdb-airline")).first?.icao == "ASA")
     }
 
+    @Test func decodesRecordedRegistryEntry() async throws {
+        let record = try ADSBDBDirectory.decodeRecord(try fixture("adsbdb-aircraft"))
+        #expect(record.registration == "N322UP")
+        #expect(record.manufacturer == "Boeing")
+        #expect(record.owner == "United Parcel Service")
+        let transport = StubTransport([HTTPResponse(status: 404)])
+        let directory = ADSBDBDirectory(client: client(transport))
+        #expect(try await directory.record(of: ICAO24("000000")!) == nil)
+        #expect(try await directory.record(of: ICAO24("~29a1f0")!) == nil)
+        #expect(transport.urls.count == 1)
+    }
+
+    @Test func airlineCodeFromCallsign() {
+        #expect(SearchTerm.airlineDesignator(inCallsign: "ASA65") == "ASA")
+        #expect(SearchTerm.airlineDesignator(inCallsign: "N322UP") == nil)
+        #expect(SearchTerm.airlineDesignator(inCallsign: "ABC") == nil)
+    }
+
     @Test func decodesRecordedTrack() throws {
         let track = try OpenSkyProvider.decodeTrack(try fixture("opensky-track"), icao24: ICAO24("440356")!)
         #expect(track.points.count == 12)
