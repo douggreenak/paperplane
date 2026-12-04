@@ -72,3 +72,21 @@ struct GlanceTests {
         #expect(ReminderPreferences(json: "junk") == ReminderPreferences())
     }
 }
+
+struct ShareTextTests {
+    @Test func listsRouteTimesAndGate() {
+        let airport = Airport(
+            iata: "ANC", name: "A", coordinate: Coordinate(latitude: 61, longitude: -150),
+            timeZoneIdentifier: "America/Anchorage")
+        var flight = Flight(
+            number: "AS1",
+            origin: FlightEndpoint(airport: airport, times: FlightTimes(scheduled: .distantFuture), gate: "C4"),
+            destination: FlightEndpoint(airport: airport))
+        let lines = flight.shareText.split(separator: "\n")
+        #expect(lines.count == 2)
+        #expect(lines[0] == "AS1: ANC → ANC")
+        #expect(lines[1].hasPrefix("Departs ") && lines[1].hasSuffix(", gate C4"))
+        flight.status = .cancelled
+        #expect(flight.shareText.contains("Cancelled"))
+    }
+}

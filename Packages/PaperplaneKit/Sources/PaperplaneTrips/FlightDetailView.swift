@@ -61,6 +61,9 @@ struct FlightDetailView: View {
         }
         .navigationTitle(flight.number)
         .toolbar {
+            ShareLink(item: flight.shareText) {
+                Label("Share", systemImage: "square.and.arrow.up")
+            }
             Button("Edit") { isEditing = true }
         }
         .sheet(isPresented: $isEditing) {

@@ -37,6 +37,7 @@ public struct LiveMapView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var model: LiveMapModel
     @State private var location: UserLocation
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @State private var camera: MapCameraPosition
     @State private var isVisible = false
     @State private var sheet: Sheet?
@@ -224,7 +225,8 @@ public struct LiveMapView: View {
                         AircraftMarker(
                             state: state, isSelected: state.id == model.selection,
                             isWatched: watched.contains(state.id),
-                            mapHeading: mapHeading
+                            mapHeading: mapHeading,
+                            units: units
                         ) {
                             model.selection = state.id
                         }
@@ -298,7 +300,7 @@ public struct LiveMapView: View {
         }
         // Jump there first: an animation from far away is restarted by the next tick and never arrives.
         let pose = "\(state.id.value) \(shows3D) \(followView.rawValue)"
-        if arrived == pose {
+        if arrived == pose && !reducesMotion {
             withAnimation(.linear(duration: 0.8)) { camera = next }
         } else {
             camera = next
@@ -317,6 +319,7 @@ private struct AircraftMarker: View {
     let isSelected: Bool
     let isWatched: Bool
     let mapHeading: Double
+    let units: UnitSystem
     let select: () -> Void
 
     var body: some View {
@@ -327,18 +330,31 @@ private struct AircraftMarker: View {
                 .shadow(color: .black.opacity(0.6), radius: 1)
                 // The airplane symbol points east; track is measured from north.
                 .rotationEffect(.degrees(rotates ? (state.track ?? 0) - 90 - mapHeading : 0))
-                .frame(width: 32, height: 32)
+                .frame(width: 44, height: 44)
                 .background {
                     if state.emergency != nil {
-                        Circle().stroke(Palette.disrupted, lineWidth: 3)
+                        Circle().stroke(Palette.disrupted, lineWidth: 3).padding(6)
                     }
                 }
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(state.callsign ?? state.id.value)
-        .accessibilityValue(state.emergency?.title ?? (isWatched ? "Watched" : ""))
+        .accessibilityValue(spokenValue)
         .accessibilityIdentifier("aircraftMarker")
+    }
+
+    /// What a sighted person reads from the icon, plus how high it is.
+    private var spokenValue: String {
+        var parts: [String] = []
+        if let emergency = state.emergency { parts.append(emergency.title) }
+        if isWatched { parts.append("Watched") }
+        if state.onGround {
+            parts.append("On the ground")
+        } else if let altitude = state.altitude {
+            parts.append("\(units.altitude(meters: altitude)) altitude")
+        }
+        return parts.joined(separator: ", ")
     }
 
     private var tint: Color {
