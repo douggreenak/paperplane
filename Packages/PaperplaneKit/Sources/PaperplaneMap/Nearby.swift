@@ -138,10 +138,13 @@ struct NearbyView: View {
             case .metric: "\(Int((item.distance / 1000).rounded())) km"
             case .imperial: "\(Int((item.distance / 1609.344).rounded())) mi"
             }
-        let directions = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
-        let direction = directions[Int((item.bearing / 45).rounded()) % 8]
+        let direction = SkyPosition.compass(item.bearing)
         let altitude = item.state.altitude.map { " · " + units.altitude(meters: $0) } ?? ""
-        return "\(distance) \(direction)\(altitude)"
+        // Only meaningful from where the user is standing.
+        let look =
+            location.coordinate.flatMap { SkyPosition(of: item.state, from: $0) }
+            .map { $0.elevation > 0 ? " · look \(Int($0.elevation.rounded()))° up" : " · below the horizon" } ?? ""
+        return "\(distance) \(direction)\(altitude)\(look)"
     }
 }
 

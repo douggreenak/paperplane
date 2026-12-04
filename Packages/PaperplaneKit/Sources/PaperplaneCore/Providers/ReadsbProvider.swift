@@ -83,12 +83,14 @@ public struct ReadsbProvider: FlightDataProvider {
         // `now` is milliseconds on these APIs and seconds in raw readsb output.
         let seconds = response.now > 100_000_000_000 ? response.now / 1000 : response.now
         let time = Date(timeIntervalSince1970: seconds)
-        return (time, (response.ac ?? []).compactMap { $0.state(at: time, source: source) })
+        return (time, (response.ac ?? response.aircraft ?? []).compactMap { $0.state(at: time, source: source) })
     }
 
     private struct Response: Decodable {
         var now: Double
         var ac: [Entry]?
+        /// The key in the file a receiver writes.
+        var aircraft: [Entry]?
     }
 
     private enum Altitude: Decodable {

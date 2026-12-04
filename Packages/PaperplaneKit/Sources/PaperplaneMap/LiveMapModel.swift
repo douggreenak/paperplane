@@ -27,7 +27,14 @@ public final class LiveMapModel {
     public private(set) var cameraTarget: CameraTarget?
     public private(set) var route: FlightRoute?
 
+    /// Optional overlays. Empty unless switched on.
+    public private(set) var stations: [StationWeather] = []
+    public private(set) var hazards: [HazardArea] = []
+    public private(set) var airspace: [AirspaceArea] = []
+    public private(set) var layerWarning: String?
+
     private var history: Track?
+    private let layerSource: (any MapLayerSource)?
     private var trails: [ICAO24: Track] = [:]
     private let provider: any FlightDataProvider
     private let directory: (any RouteDirectory)?
@@ -47,11 +54,13 @@ public final class LiveMapModel {
         provider: any FlightDataProvider,
         region: BoundingBox,
         directory: (any RouteDirectory)? = nil,
+        layers: (any MapLayerSource)? = nil,
         interval: TimeInterval = 20,
         expiry: TimeInterval = 90
     ) {
         self.provider = provider
         self.directory = directory
+        layerSource = layers
         viewport = region
         self.region = region.scaled(by: Self.padding)
         self.interval = interval
@@ -121,6 +130,75 @@ public final class LiveMapModel {
     private func lookUpRoute(_ callsign: String?) async -> FlightRoute? {
         guard let callsign, let directory else { return nil }
         return try? await directory.route(callsign: callsign)
+    }
+
+    // MARK: - Layers
+
+    /// Widest view, in degrees of latitude, at which each local layer is fetched.
+    static let stationSpan = 15.0
+    static let airspaceSpan = 6.0
+
+    /// Fetches the wanted overlays for the current region. A layer that fails leaves the others alone.
+    public func loadLayers(_ wanted: MapLayers) async {
+        guard let source = layerSource else { return }
+        var problems: [String] = []
+        let area = region
+
+        if !wanted.weather {
+            stations = []
+        } else if area.latitudeSpan > Self.stationSpan * Self.padding {
+            stations = []
+            problems.append("Zoom in for airport weather")
+        } else {
+            do {
+                stations = Self.thinned(try await source.stations(in: area), in: area)
+            } catch {
+                problems.append("Airport weather is unavailable")
+            }
+        }
+
+        if !wanted.hazards {
+            hazards = []
+        } else {
+            do {
+                hazards = try await source.hazards(at: .now)
+            } catch {
+                problems.append("Weather hazards are unavailable")
+            }
+        }
+
+        if !wanted.airspace {
+            airspace = []
+        } else if area.latitudeSpan > Self.airspaceSpan * Self.padding {
+            airspace = []
+            problems.append("Zoom in for airspace")
+        } else {
+            do {
+                airspace = try await source.airspace(in: area)
+            } catch {
+                problems.append("Airspace is unavailable")
+            }
+        }
+
+        guard !Task.isCancelled else { return }
+        layerWarning = problems.first
+    }
+
+    /// Hazards touching what's on screen.
+    public var visibleHazards: [HazardArea] {
+        hazards.filter { BoundingBox(enclosing: $0.polygon)?.intersects(viewport) == true }
+    }
+
+    /// Keeps one station per grid cell, so a wide view stays readable.
+    static func thinned(_ stations: [StationWeather], in region: BoundingBox, divisions: Int = 8) -> [StationWeather] {
+        var taken: Set<String> = []
+        return stations.sorted { $0.id < $1.id }.filter {
+            let x = Int(
+                normalizedLongitude($0.coordinate.longitude - region.center.longitude)
+                    / max(region.longitudeSpan, 0.001) * Double(divisions))
+            let y = Int($0.coordinate.latitude / max(region.latitudeSpan, 0.001) * Double(divisions))
+            return taken.insert("\(x) \(y)").inserted
+        }
     }
 
     // MARK: - Search

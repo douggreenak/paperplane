@@ -67,6 +67,7 @@ public actor HTTPClient {
     private let cacheTTL: TimeInterval
     private let clock: any TimeSource
     private let userAgent: String
+    private let timeout: TimeInterval
     private var cache: [URL: (expires: Date, response: HTTPResponse)] = [:]
     private var inFlight: [URL: Task<HTTPResponse, any Error>] = [:]
     private var blockedUntil: Date?
@@ -77,8 +78,10 @@ public actor HTTPClient {
         retry: RetryPolicy = RetryPolicy(),
         cacheTTL: TimeInterval = 5,
         clock: any TimeSource = SystemTimeSource(),
-        userAgent: String = "Paperplane"
+        userAgent: String = "Paperplane",
+        timeout: TimeInterval = 20
     ) {
+        self.timeout = timeout
         self.transport = transport
         self.limiter = limiter
         self.retry = retry
@@ -106,7 +109,7 @@ public actor HTTPClient {
     }
 
     private func fetch(_ url: URL, cost: Int) async throws -> HTTPResponse {
-        var request = URLRequest(url: url, timeoutInterval: 20)
+        var request = URLRequest(url: url, timeoutInterval: timeout)
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
 

@@ -51,10 +51,13 @@ public struct LiveMapView: View {
     @AppStorage("shows3D") private var shows3D = false
     @AppStorage("followView") private var followView = FollowView.overhead
     @AppStorage("watchlist") private var watchlist = "[]"
+    @AppStorage("layerWeather") private var showsWeather = false
+    @AppStorage("layerHazards") private var showsHazards = false
+    @AppStorage("layerAirspace") private var showsAirspace = false
     private let units: UnitSystem
 
     private enum Sheet: String, Identifiable {
-        case search, filters, nearby, watchlist, emergencies
+        case search, filters, nearby, watchlist, emergencies, area
         var id: String { rawValue }
     }
 
@@ -84,7 +87,7 @@ public struct LiveMapView: View {
                     .buttonStyle(.plain)
                     .foregroundStyle(Palette.disrupted)
                 }
-                if let warning = model.warning {
+                if let warning = model.warning ?? (layers.isEmpty ? nil : model.layerWarning) {
                     GlassPill(warning, systemImage: "exclamationmark.triangle")
                 }
             }
@@ -108,6 +111,7 @@ public struct LiveMapView: View {
             case .nearby: NearbyView(model: model, location: location, units: units)
             case .watchlist: WatchlistView(model: model)
             case .emergencies: EmergencyView(model: model)
+            case .area: AreaInfoView(model: model, units: units)
             }
         }
         .onAppear { isVisible = true }
@@ -125,11 +129,25 @@ public struct LiveMapView: View {
             await model.run()
         }
         .task(id: model.selection) { await model.loadDetails() }
+        .task(id: LayerKey(region: model.region, layers: layers, active: isActive)) {
+            guard isActive else { return }
+            // Let the map settle, then keep the layers fresh.
+            var delay = Duration.milliseconds(700)
+            while (try? await Task.sleep(for: delay)) != nil {
+                await model.loadLayers(layers)
+                guard !layers.isEmpty else { return }
+                delay = .seconds(600)
+            }
+        }
         .onChange(of: shows3D) { tilt() }
         .task { if shows3D { tilt() } }
     }
 
     private var isActive: Bool { isVisible && scenePhase != .background }
+
+    private var layers: MapLayers {
+        MapLayers(weather: showsWeather, hazards: showsHazards, airspace: showsAirspace)
+    }
 
     private var controls: some View {
         GlassEffectContainer(spacing: Spacing.small) {
@@ -151,6 +169,14 @@ public struct LiveMapView: View {
                     if shows3D {
                         Picker("Following view", selection: $followView) {
                             ForEach(FollowView.allCases, id: \.self) { Text($0.title).tag($0) }
+                        }
+                    }
+                    Section("Layers") {
+                        Toggle("Airport weather", isOn: $showsWeather)
+                        Toggle("Weather hazards", isOn: $showsHazards)
+                        Toggle("Airspace (US)", isOn: $showsAirspace)
+                        if !layers.isEmpty {
+                            Button("In this area", systemImage: "list.bullet") { sheet = .area }
                         }
                     }
                     Button("Emergencies", systemImage: "exclamationmark.octagon") { sheet = .emergencies }
@@ -198,6 +224,11 @@ public struct LiveMapView: View {
                         .foregroundStyle(.black.opacity(0.3))
                 }
             }
+            LayerContent(
+                airspace: showsAirspace ? model.airspace : [],
+                hazards: showsHazards ? model.visibleHazards : [],
+                stations: showsWeather ? model.stations : []
+            ) { sheet = .area }
             if let trail = model.selectedTrail, trail.points.count >= 2 {
                 MapPolyline(coordinates: trail.points.map { CLLocationCoordinate2D($0.coordinate) })
                     .stroke(Palette.aircraftSelected, lineWidth: 3)
@@ -306,6 +337,12 @@ public struct LiveMapView: View {
             camera = next
             arrived = pose
         }
+    }
+
+    private struct LayerKey: Equatable {
+        var region: BoundingBox
+        var layers: MapLayers
+        var active: Bool
     }
 
     private struct PollKey: Equatable {

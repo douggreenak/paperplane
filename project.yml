@@ -39,6 +39,9 @@ targets:
             CFBundleURLSchemes: [paperplane]
         NSLocationWhenInUseUsageDescription: Paperplane uses your location to list aircraft near you.
         NSLocationUsageDescription: Paperplane uses your location to list aircraft near you.
+        NSLocalNetworkUsageDescription: Paperplane reads aircraft from your own receiver on your network.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
         NSCameraUsageDescription: Paperplane uses the camera to scan boarding passes.
         NSCalendarsFullAccessUsageDescription: Paperplane reads your calendars on this device to find flights.
         UIApplicationSceneManifest:

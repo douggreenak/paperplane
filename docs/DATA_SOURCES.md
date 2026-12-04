@@ -46,6 +46,13 @@ picked.
 
 `runways.tsv` beside the airport table comes from the OurAirports runway file.
 
+## Map layers and your own receiver
+
+- Airport weather categories and SIGMETs: aviationweather.gov (free, US government). SIGMETs are worldwide
+- Airspace: FAA open data (Class B, C, D and special use). United States only, outlines simplified to about 200 m
+- Own receiver: the `aircraft.json` from readsb, dump1090 or tar1090 on the local network, read only
+- None of this is suitable for planning or conducting a flight
+
 ## Import and export
 
 - Boarding passes: the barcode (IATA Resolution 792) holds the flight and day but no times or year. Paperplane takes

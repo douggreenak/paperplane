@@ -10,7 +10,7 @@ A single app that replaces **Flighty** and **Flightradar24**: a beautiful person
 ## Status
 
 Foundation (phase 0), most of the live map (phase 1) and My Flights (phase 2), airport pages (phase 3), parts of Map
-Pro (phase 4), widgets, Live Activities, reminders and Shortcuts (phase 6), import and export (phase 7), insights
+Pro (phase 4, including weather and airspace layers), reading your own ADS-B receiver, widgets, Live Activities, reminders and Shortcuts (phase 6), import and export (phase 7), insights
 (phase 8) and a Mac menu bar item (phase 9). Flight times are entered by hand, because no schedule source has been
 chosen. See [docs/ROADMAP.md](docs/ROADMAP.md), the [issues](../../issues) and the GitHub Roadmap project.
 

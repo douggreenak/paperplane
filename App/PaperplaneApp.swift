@@ -22,11 +22,12 @@ struct PaperplaneApp: App {
     private let liveProvider: any FlightDataProvider = MergedProvider([ReadsbProvider.adsbLol(), OpenSkyProvider()])
     private let directory: any RouteDirectory = ADSBDBDirectory()
     private let airportInfo: any AirportInfoSource = PublicAirportInfo()
+    private let mapLayers: any MapLayerSource = PublicMapLayers()
     @AppStorage("menuBar") private var showsMenuBar = true
 
     var body: some Scene {
         WindowGroup(id: "main") {
-            RootView(liveProvider: liveProvider, directory: directory, airportInfo: airportInfo)
+            RootView(publicFeeds: liveProvider, directory: directory, airportInfo: airportInfo, mapLayers: mapLayers)
                 .modifier(GlanceSync())
         }
         .modelContainer(Self.sharedContainer)
@@ -50,9 +51,11 @@ struct PaperplaneApp: App {
 }
 
 struct RootView: View {
-    let liveProvider: any FlightDataProvider
+    let publicFeeds: any FlightDataProvider
     let directory: any RouteDirectory
     let airportInfo: any AirportInfoSource
+    let mapLayers: any MapLayerSource
+    @AppStorage("receiver") private var receiver = ""
     @AppStorage("units") private var units = UnitSystem.aviation
     @AppStorage("demoData") private var demoData = false
 
@@ -62,18 +65,18 @@ struct RootView: View {
             Tab("Map", systemImage: "map", value: AppTab.map) {
                 LiveMapView(model: makeMapModel(), location: makeLocation(), units: units)
                     // Rebuild the map when the data source changes.
-                    .id(demoData)
+                    .id("\(demoData) \(receiver)")
             }
             Tab("My Flights", systemImage: "airplane.departure", value: AppTab.flights) {
                 MyFlightsView(services: makeFlightServices(), units: units, newFlight: $router.pendingFlight)
-                    .id(demoData)
+                    .id("\(demoData) \(receiver)")
             }
             Tab("Passport", systemImage: "globe", value: AppTab.passport) {
                 PassportView(units: units)
             }
             Tab("Airports", systemImage: "building.2", value: AppTab.airports) {
                 AirportsView(services: makeAirportServices(), units: units)
-                    .id(demoData)
+                    .id("\(demoData) \(receiver)")
             }
             Tab("Settings", systemImage: "gearshape", value: AppTab.settings) {
                 SettingsView()
@@ -88,6 +91,12 @@ struct RootView: View {
 
     /// Ted Stevens Anchorage International.
     private static let start = Coordinate(latitude: 61.17, longitude: -149.99)
+
+    /// The public feeds, plus the user's own receiver when one is set.
+    private var liveProvider: any FlightDataProvider {
+        guard let url = LocalReceiverProvider.url(from: receiver) else { return publicFeeds }
+        return MergedProvider([LocalReceiverProvider(url: url), publicFeeds])
+    }
 
     private func makeLocation() -> UserLocation {
         demoData ? UserLocation(fixed: Self.start) : UserLocation()
@@ -114,6 +123,7 @@ struct RootView: View {
             provider: demoData ? MockProvider(center: start) : liveProvider,
             region: BoundingBox(center: start, latitudeSpan: 4, longitudeSpan: 8),
             directory: demoData ? MockRouteDirectory() : directory,
+            layers: demoData ? MockMapLayers(center: start) : mapLayers,
             interval: demoData ? 5 : 20
         )
     }
@@ -141,6 +151,11 @@ struct SettingsView: View {
                     }
                 }
                 Section {
+                    NavigationLink("My receiver") { ReceiverSettings() }
+                } footer: {
+                    Text("Add traffic heard by your own ADS-B receiver.")
+                }
+                Section {
                     Toggle("Demo traffic", isOn: $demoData)
                 } header: {
                     Text("Data")
@@ -154,6 +169,8 @@ struct SettingsView: View {
                     Link("OurAirports (airports)", destination: URL(string: "https://ourairports.com")!)
                     Link("Weather: aviationweather.gov", destination: URL(string: "https://aviationweather.gov")!)
                     Link("US airport status: FAA", destination: URL(string: "https://nasstatus.faa.gov")!)
+                    Link(
+                        "US airspace: FAA open data", destination: URL(string: "https://adds-faa.opendata.arcgis.com")!)
                     Link("OpenFlights time zones (ODbL)", destination: URL(string: "https://openflights.org/data")!)
                 }
                 Section("Development") {

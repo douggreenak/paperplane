@@ -144,3 +144,47 @@ struct EmergencyAndWatchTests {
         #expect(try await model.locate(WatchedAircraft(icao24: ICAO24("abcdef")!, label: "y")) == nil)
     }
 }
+
+@MainActor
+struct LayerModelTests {
+    @Test func loadsOnlyWantedLayersAndAsksToZoom() async {
+        let near = BoundingBox(
+            center: Coordinate(latitude: 61.17, longitude: -149.99), latitudeSpan: 4, longitudeSpan: 8)
+        let model = LiveMapModel(provider: MockProvider(count: 1), region: near, layers: MockMapLayers())
+        await model.loadLayers(MapLayers(weather: true, hazards: true, airspace: true))
+        #expect(!model.stations.isEmpty && model.airspace.count == 2 && model.visibleHazards.count == 1)
+        #expect(model.layerWarning == nil)
+        await model.loadLayers(MapLayers())
+        #expect(model.stations.isEmpty && model.airspace.isEmpty && model.hazards.isEmpty)
+
+        let wide = LiveMapModel(provider: MockProvider(count: 1), region: .world, layers: MockMapLayers())
+        await wide.loadLayers(MapLayers(airspace: true))
+        #expect(wide.airspace.isEmpty && wide.layerWarning == "Zoom in for airspace")
+    }
+}
+
+struct PerformanceTests {
+    /// The map filters and clusters once a second, so this has to be a small part of a frame budget.
+    @Test func clustersTenThousandAircraft() {
+        let region = BoundingBox(south: -60, west: -170, north: 70, east: 170)
+        let states = (0..<10_000).map { i in
+            AircraftState(
+                aircraft: Aircraft(icao24: ICAO24(String(format: "%06x", i))!),
+                coordinate: Coordinate(latitude: Double(i % 120) - 55, longitude: Double((i * 7) % 330) - 165),
+                altitude: 1000, groundSpeed: 200, track: 90, positionTime: .distantPast, source: .mock)
+        }
+        let clock = ContinuousClock()
+        var count = 0
+        let elapsed = clock.measure {
+            let moved = states.map { state in
+                var copy = state
+                copy.coordinate = state.projectedCoordinate(at: .now)
+                return copy
+            }
+            count = Clustering.items(for: moved, in: region).count
+        }
+        print("PERF project+cluster 10k: \(elapsed), \(count) items")
+        #expect(count <= 150)
+        #expect(elapsed < .seconds(1))
+    }
+}
