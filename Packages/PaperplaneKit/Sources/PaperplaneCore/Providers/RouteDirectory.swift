@@ -23,6 +23,12 @@ public struct AircraftRecord: Hashable, Sendable {
     public var typeCode: String?
     public var owner: String?
     public var country: String?
+
+    /// `Boeing 737-990ER`, or whatever part of that is known.
+    public var description: String? {
+        let name = [manufacturer, model].compactMap { $0?.nonBlank }.joined(separator: " ")
+        return name.nonBlank ?? typeCode?.nonBlank
+    }
 }
 
 /// Looks up where a callsign usually flies, and which airline a code belongs to.

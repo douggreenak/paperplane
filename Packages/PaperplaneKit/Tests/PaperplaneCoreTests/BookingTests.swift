@@ -165,3 +165,14 @@ struct GlanceDetailTests {
         #expect(candidate.booking == Booking(seat: "12C", confirmationCode: "ABC123", cabin: .economy))
     }
 }
+
+struct RegistryTests {
+    @Test func describesAnAircraftByTailNumber() async throws {
+        let tracker = FlightTracker(provider: MockProvider(count: 1), directory: MockRouteDirectory())
+        #expect(try await tracker.registryEntry(registration: "N100PP")?.description != nil)
+        #expect(try await tracker.registryEntry(registration: "N000XX") == nil)
+        #expect(AircraftRecord(typeCode: "B739").description == "B739")
+        #expect(AircraftRecord(manufacturer: "Boeing", model: "737-990ER").description == "Boeing 737-990ER")
+        #expect(AircraftRecord().description == nil)
+    }
+}

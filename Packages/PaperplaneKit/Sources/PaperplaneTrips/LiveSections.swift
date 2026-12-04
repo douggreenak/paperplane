@@ -76,6 +76,9 @@ struct LiveFlightSection: View {
             HStack {
                 Metric("To go", value: FlightFormat.distance(progress.remaining, units: units))
                 Metric(
+                    "Time left",
+                    value: progress.estimatedArrival.map { FlightFormat.duration($0.timeIntervalSinceNow) })
+                Metric(
                     "Rough arrival",
                     value: progress.estimatedArrival.map { FlightFormat.time($0, at: flight.destination.airport) })
             }

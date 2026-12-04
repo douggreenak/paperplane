@@ -7,6 +7,7 @@ import SwiftUI
 struct FlightDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
+    @Environment(\.dynamicTypeSize) private var textSize
     @Query private var records: [FollowedFlight]
     private let id: UUID
     private let services: FlightServices
@@ -86,11 +87,17 @@ struct FlightDetailView: View {
                 Spacer()
                 StatusBadge(flight.expectedStatus(at: now))
             }
-            HStack(alignment: .top) {
+            // Side by side there isn't room for large text, so the ends stack instead.
+            let stacked = textSize.isAccessibilitySize
+            let layout =
+                stacked
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.medium))
+                : AnyLayout(HStackLayout(alignment: .top))
+            layout {
                 endpoint(flight.origin, time: flight.departureTime, alignment: .leading)
-                Spacer()
-                VStack {
-                    Image(systemName: "airplane").foregroundStyle(.secondary)
+                if !stacked { Spacer() }
+                VStack(alignment: stacked ? .leading : .center) {
+                    Image(systemName: stacked ? "arrow.down" : "airplane").foregroundStyle(.secondary)
                     if let duration = flight.duration {
                         Text(FlightFormat.duration(duration)).font(.caption)
                     }
@@ -98,8 +105,8 @@ struct FlightDetailView: View {
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
-                Spacer()
-                endpoint(flight.destination, time: flight.arrivalTime, alignment: .trailing)
+                if !stacked { Spacer() }
+                endpoint(flight.destination, time: flight.arrivalTime, alignment: stacked ? .leading : .trailing)
             }
             Text("Status is estimated from the times you entered.")
                 .font(.caption2)
@@ -183,6 +190,9 @@ struct FlightDetailView: View {
         ]
         if rows.contains(where: { $0.1 != nil }) {
             Section("Details") {
+                if let tail = flight.registration {
+                    AircraftTypeRow(registration: tail, tracker: services.tracker)
+                }
                 ForEach(rows.indices, id: \.self) { index in
                     if let value = rows[index].1 {
                         LabeledContent(rows[index].0, value: value)
@@ -190,6 +200,21 @@ struct FlightDetailView: View {
                 }
             }
         }
+    }
+}
+
+/// The make and model behind a tail number. Shows nothing until the registry answers.
+private struct AircraftTypeRow: View {
+    let registration: String
+    let tracker: FlightTracker
+    @State private var type: String?
+
+    var body: some View {
+        LabeledContent("Aircraft", value: type ?? "—")
+            .task(id: registration) {
+                type = nil
+                type = try? await tracker.registryEntry(registration: registration)?.description
+            }
     }
 }
 

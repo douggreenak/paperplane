@@ -40,6 +40,12 @@ public struct FlightTracker: Sendable {
         return nil
     }
 
+    /// What the registry says about a tail number. Nil when it doesn't know it.
+    public func registryEntry(registration: String) async throws -> AircraftRecord? {
+        guard let address = try await directory.address(registration: registration) else { return nil }
+        return try await directory.record(of: address)
+    }
+
     /// The aircraft flying this flight now, or nil when none is being received.
     public func aircraft(for flight: Flight) async throws -> AircraftState? {
         var queries: [AircraftQuery] = []
