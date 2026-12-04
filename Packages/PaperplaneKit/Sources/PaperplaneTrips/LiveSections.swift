@@ -85,6 +85,11 @@ struct LiveFlightSection: View {
                     value: state.onGround ? "Ground" : state.altitude.map { units.altitude(meters: $0) })
                 Metric("Speed", value: state.groundSpeed.map { units.speed(metersPerSecond: $0) })
             }
+            if let zone = flight.destination.airport.timeZone {
+                HStack {
+                    Metric("Time at \(flight.destination.airport.code)", value: localTime(in: zone))
+                }
+            }
             Text("\(state.callsign ?? state.id.value) · position \(state.positionTime, style: .relative) ago")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
@@ -93,6 +98,12 @@ struct LiveFlightSection: View {
             .frame(height: 220)
             .clipShape(.rect(cornerRadius: CornerRadius.control))
     }
+}
+
+private func localTime(in zone: TimeZone) -> String {
+    var style = Date.FormatStyle.dateTime.hour().minute().timeZone()
+    style.timeZone = zone
+    return Date.now.formatted(style)
 }
 
 struct RouteMap: View {

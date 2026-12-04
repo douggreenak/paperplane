@@ -230,3 +230,17 @@ struct ReplayTests {
         #expect(model.filtered.map(\.id.value) == ["000002"])
     }
 }
+
+@MainActor
+struct WatchByTailTests {
+    @Test func findsByTailNumberAndAnnouncesEmergenciesOnce() async throws {
+        let model = LiveMapModel(provider: MockProvider(count: 20), region: .world, directory: MockRouteDirectory())
+        #expect(try await model.watchable(registration: "n100pp")?.registration == "N100PP")
+        #expect(try await model.watchable(registration: "N000XX") == nil)
+        #expect(try await model.watchable(registration: " ") == nil)
+        let found = try await model.worldwideEmergencies()
+        model.focus(on: found[0])
+        #expect(model.newEmergencies().count == 1)
+        #expect(model.newEmergencies().isEmpty)
+    }
+}

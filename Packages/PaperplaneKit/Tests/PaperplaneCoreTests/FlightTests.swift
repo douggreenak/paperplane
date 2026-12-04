@@ -35,7 +35,7 @@ struct AirportDatabaseTests {
     }
 
     @Test func skipsMalformedRows() {
-        #expect(AirportDatabase(tsv: "bad\nAAA\tAAAA\tName\t\tUS\t1\t2\t\t10\n").count == 1)
+        #expect(AirportDatabase(tsv: "bad\nAAA\tAAAA\tName\t\tUS\t1\t2\t\t10\t\n").count == 1)
     }
 }
 

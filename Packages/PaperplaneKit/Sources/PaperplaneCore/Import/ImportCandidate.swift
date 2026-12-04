@@ -19,6 +19,14 @@ public struct ImportCandidate: Hashable, Sendable, Identifiable {
     public var arrival: Moment?
     public var registration: String?
     public var notes: String
+    public var booking: Booking?
+    public var departureTerminal: String?
+    public var departureGate: String?
+    public var arrivalTerminal: String?
+    public var arrivalGate: String?
+    public var actualDeparture: Moment?
+    public var actualArrival: Moment?
+    public var isCancelled = false
 
     public init(
         number: String, originCode: String, destinationCode: String, day: Date? = nil, departure: Moment? = nil,
@@ -46,6 +54,15 @@ public struct ImportCandidate: Hashable, Sendable, Identifiable {
         draft.origin = airports.airport(code: originCode)
         draft.destination = airports.airport(code: destinationCode)
         draft.registration = registration ?? ""
+        draft.seat = booking?.seat ?? ""
+        draft.confirmationCode = booking?.confirmationCode ?? ""
+        draft.cabin = booking?.cabin
+        draft.tags = booking?.tags?.joined(separator: ", ") ?? ""
+        draft.departureTerminal = departureTerminal ?? ""
+        draft.departureGate = departureGate ?? ""
+        draft.arrivalTerminal = arrivalTerminal ?? ""
+        draft.arrivalGate = arrivalGate ?? ""
+        draft.isCancelled = isCancelled
 
         func wall(_ moment: Moment, at airport: Airport?) -> Date {
             switch moment {
@@ -78,6 +95,8 @@ public struct ImportCandidate: Hashable, Sendable, Identifiable {
                 draft.arrivalWall = draft.departureWall.addingTimeInterval(2 * 3600)
             }
         }
+        draft.departureActualWall = actualDeparture.map { wall($0, at: draft.origin) }
+        draft.arrivalActualWall = actualArrival.map { wall($0, at: draft.destination) }
         return (draft, guessed)
     }
 

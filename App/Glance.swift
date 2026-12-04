@@ -19,7 +19,23 @@ struct GlanceSync: ViewModifier {
 
     func body(content: Content) -> some View {
         content.task(id: key) { await sync() }
+            #if os(macOS)
+                .task(id: flights) { await keepDockBadge() }
+            #endif
     }
+
+    #if os(macOS)
+        /// The Dock icon counts flights leaving in the next day.
+        private func keepDockBadge() async {
+            while !Task.isCancelled {
+                let soon = flights.filter {
+                    !$0.isCancelled && $0.departure > .now && $0.departure < .now.addingTimeInterval(86_400)
+                }.count
+                NSApplication.shared.dockTile.badgeLabel = soon > 0 ? String(soon) : nil
+                try? await Task.sleep(for: .seconds(300))
+            }
+        }
+    #endif
 
     private var flights: [GlanceFlight] {
         records.compactMap { (try? $0.flight()).flatMap(GlanceFlight.init) }.sorted { $0.departure < $1.departure }
@@ -71,7 +87,8 @@ enum ReminderScheduler {
         (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
     }
 
-    /// Every pending notification belongs to the planner, so replacing them all is safe.
+    /// Every pending notification belongs to the planner (emergency notices are delivered at once), so replacing
+    /// them all is safe.
     static func replace(with reminders: [Reminder]) async {
         let center = UNUserNotificationCenter.current()
         center.removeAllPendingNotificationRequests()

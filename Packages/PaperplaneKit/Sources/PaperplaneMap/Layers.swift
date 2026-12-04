@@ -22,6 +22,8 @@ struct LayerContent: MapContent {
     let airspace: [AirspaceArea]
     let hazards: [HazardArea]
     let stations: [StationWeather]
+    let mapHeading: Double
+    let units: UnitSystem
     let showDetails: () -> Void
 
     var body: some MapContent {
@@ -45,21 +47,32 @@ struct LayerContent: MapContent {
         ForEach(stations) { station in
             Annotation("", coordinate: CLLocationCoordinate2D(station.coordinate)) {
                 // The letters say the same as the colour, for those who can't tell the colours apart.
-                badge(station.category?.rawValue ?? "?", color: station.category.color)
-                    .accessibilityLabel("\(station.name), \(station.category?.rawValue ?? "no category")")
+                // The arrow points the way the wind is blowing.
+                badge(
+                    station.category?.rawValue ?? "?", color: station.category.color,
+                    arrow: (station.windSpeed ?? 0) > 0 ? station.windDirection.map { $0 + 180 - mapHeading } : nil
+                )
+                .accessibilityLabel(
+                    [station.name, station.category?.rawValue ?? "no category", station.conditions(units: units)]
+                        .compactMap { $0 }.joined(separator: ", "))
             }
             .annotationTitles(.hidden)
         }
     }
 
-    private func badge(_ text: String, color: Color) -> some View {
+    private func badge(_ text: String, color: Color, arrow: Double? = nil) -> some View {
         Button(action: showDetails) {
-            Text(text)
-                .font(.caption2.bold())
-                .foregroundStyle(.white)
-                .padding(.horizontal, 5)
-                .padding(.vertical, 2)
-                .background(color, in: .capsule)
+            HStack(spacing: 2) {
+                Text(text)
+                if let arrow {
+                    Image(systemName: "location.north.fill").rotationEffect(.degrees(arrow))
+                }
+            }
+            .font(.caption2.bold())
+            .foregroundStyle(.white)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 2)
+            .background(color, in: .capsule)
         }
         .buttonStyle(.plain)
     }
@@ -110,7 +123,10 @@ struct AreaInfoView: View {
                             DisclosureGroup {
                                 Text(station.raw).font(.caption.monospaced())
                             } label: {
-                                row(station.name, station.category?.rawValue ?? "No category")
+                                row(
+                                    station.name,
+                                    [station.category?.rawValue ?? "No category", station.conditions(units: units)]
+                                        .compactMap { $0 }.joined(separator: " · "))
                             }
                         }
                     }

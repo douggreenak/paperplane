@@ -28,14 +28,15 @@ Polling both feeds every 20 seconds uses up a day's allowance in roughly 2 to 3 
 | adsbdb.com | Route and airline by callsign, registry entry by ICAO 24 | Free, crowd-sourced. Shows the usual route for a callsign, which can be wrong for today's flight |
 | OpenSky `/tracks/all` | Path flown so far | Marked experimental by OpenSky, no speed values. Charged as 4 credits here |
 | adsb.lol `/v2/callsign`, `/reg`, `/type` | Worldwide search | Counts against the 500 daily requests. Only finds aircraft currently being received |
-| Apple `MKLocalSearch` | Airport search | Stand-in until the airport database (#24) |
+| adsbdb.com `/aircraft/{registration}` | Watching an aircraft by tail number | Used when the live feeds don't see it |
 
 Selecting an aircraft costs about 4 OpenSky credits.
 
 ## Bundled airport table
 
 `Packages/PaperplaneKit/Sources/PaperplaneCore/Resources/airports.tsv` holds airports with an IATA code, built by
-`scripts/build_airports.py` from OurAirports (public domain) with time zones from OpenFlights (ODbL). On 2026-12-03:
+`scripts/build_airports.py` from OurAirports (public domain) with time zones from OpenFlights (ODbL). The columns are IATA,
+ICAO, name, city, country, latitude, longitude, time zone, rank and elevation in feet. On 2026-12-03:
 8,953 airports, of which 3,576 had no OpenFlights time zone. Those are looked up with Apple's reverse geocoder when
 picked.
 
@@ -48,7 +49,8 @@ picked.
 
 ## Map layers and your own receiver
 
-- Airport weather categories and SIGMETs: aviationweather.gov (free, US government). SIGMETs are worldwide
+- Airport weather categories, wind, temperature and SIGMETs: aviationweather.gov (free, US government). SIGMETs are
+  worldwide
 - Airspace: FAA open data (Class B, C, D and special use). United States only, outlines simplified to about 200 m
 - Own receiver: the `aircraft.json` from readsb, dump1090 or tar1090 on the local network, read only
 - None of this is suitable for planning or conducting a flight
@@ -59,8 +61,13 @@ picked.
   the nearest matching date and asks you to check the times
 - Wallet passes (`.pkpass`), photos and PDFs are read for that barcode. Signatures are not verified
 - Calendar events and `.ics` files need both a flight number and two airport codes in the text
-- CSV needs a header row with flight number, from and to, plus either `Departure` (ISO 8601) or `Date` columns.
-  Imports from other apps' exports have not been tried with real export files
+- CSV needs a header row with flight number, from and to, plus a departure time or `Date` column
+- Flighty column names such as `Take off (Scheduled)`, `Tail Number` and `Cabin Class` follow the
+  [timelinize importer](https://gitdab.com/cobertos/timelinize/src/branch/main/datasources/flighty/csvfields.go).
+  The `Gate Departure`/`Gate Arrival` and `Canceled` columns are assumed. No import has been tried with a real export
+  file from another app
+- Paperplane's own CSV carries scheduled and actual times, booking details, terminals and gates. The PDF log is for
+  printing and can't be imported
 - Everything is processed on the device
 
 ## How followed flights are matched to aircraft

@@ -11,6 +11,8 @@ public enum BoardingPass {
         /// Day of the year, 1 to 366. The year isn't encoded.
         public var dayOfYear: Int
         public var seat: String
+        /// The compartment letter printed on the pass.
+        public var compartment: String
     }
 
     /// Nil when the text isn't a boarding pass.
@@ -29,7 +31,7 @@ public enum BoardingPass {
         }
         for _ in 0..<count {
             guard let reference = take(7), let origin = take(3), let destination = take(3), let carrier = take(3),
-                let number = take(5), let date = take(3), take(1) != nil, let seat = take(4), take(5) != nil,
+                let number = take(5), let date = take(3), let compartment = take(1), let seat = take(4), take(5) != nil,
                 take(1) != nil, let size = take(2).flatMap({ Int($0, radix: 16) }),
                 origin.count == 3, destination.count == 3, !carrier.isEmpty,
                 let day = Int(date), (1...366).contains(day)
@@ -38,7 +40,8 @@ public enum BoardingPass {
             legs.append(
                 Leg(
                     bookingReference: reference, origin: origin, destination: destination, carrier: carrier,
-                    flightNumber: String(digits), dayOfYear: day, seat: String(seat.drop { $0 == "0" })))
+                    flightNumber: String(digits), dayOfYear: day, seat: String(seat.drop { $0 == "0" }),
+                    compartment: compartment))
             position += size
         }
         return legs.isEmpty ? nil : legs
@@ -62,16 +65,25 @@ public enum BoardingPass {
 
     public static func candidates(from message: String, now: Date = .now) -> [ImportCandidate] {
         (parse(message) ?? []).map { leg in
-            let notes = [
-                leg.seat.isEmpty ? nil : "Seat \(leg.seat)",
-                leg.bookingReference.isEmpty ? nil : "Booking \(leg.bookingReference)",
-            ]
-            return ImportCandidate(
+            // Only the unambiguous compartment letters; the rest are fare classes that differ by airline.
+            let cabin: CabinClass? =
+                switch leg.compartment {
+                case "F": .first
+                case "J": .business
+                case "W": .premiumEconomy
+                case "Y": .economy
+                default: nil
+                }
+            var candidate = ImportCandidate(
                 number: leg.carrier + leg.flightNumber,
                 originCode: leg.origin,
                 destinationCode: leg.destination,
-                day: day(leg.dayOfYear, near: now),
-                notes: notes.compactMap { $0 }.joined(separator: " · "))
+                day: day(leg.dayOfYear, near: now))
+            let booking = Booking(
+                seat: leg.seat.isEmpty ? nil : leg.seat,
+                confirmationCode: leg.bookingReference.isEmpty ? nil : leg.bookingReference, cabin: cabin)
+            candidate.booking = booking.isEmpty ? nil : booking
+            return candidate
         }
     }
 }

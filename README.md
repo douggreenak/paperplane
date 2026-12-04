@@ -12,8 +12,9 @@ A single app that replaces **Flighty** and **Flightradar24**: a beautiful person
 Foundation (phase 0), most of the live map (phase 1) and My Flights (phase 2), airport pages (phase 3), parts of Map
 Pro (phase 4, including weather and airspace layers), reading your own ADS-B receiver, widgets, Live Activities,
 reminders, Shortcuts and a basic Apple Watch app (phase 6), import and export (phase 7), insights (phase 8, with a
-year in review), and two-column layouts and a menu bar item for iPad and Mac (phase 9). Flight times are entered by
-hand, because no schedule source has been chosen. See [docs/ROADMAP.md](docs/ROADMAP.md), the [issues](../../issues) and the GitHub Roadmap project.
+year in review), and two-column layouts, a menu bar item and a Dock badge for iPad and Mac (phase 9). Flights keep
+seat, confirmation code, cabin and tags. Flight times, including changes to them, are entered by hand, because no
+schedule source has been chosen. See [docs/ROADMAP.md](docs/ROADMAP.md), the [issues](../../issues) and the GitHub Roadmap project.
 
 ## Build
 
@@ -28,7 +29,7 @@ xcodebuild test -project Paperplane.xcodeproj -scheme PaperplaneUITests -destina
 The UI tests have not passed yet: on the first development machine the test runner hung before connecting on both the
 iOS 26.5 and 27.0 simulators, so CI does not run them.
 
-Widgets, Live Activities and the Apple Watch app go with the iPhone version only. The watch app lists upcoming flights
+Widgets, Live Activities and the Apple Watch app go with the iPhone version only. The watch app and its complications show upcoming flights
 sent by the iPhone; that delivery hasn't been confirmed yet, because the simulator never registers the watch app as
 installed. With no server, reminders and Live Activities use the entered times and only
 change while the app is open. Running on a real device needs a development team that can register the app group

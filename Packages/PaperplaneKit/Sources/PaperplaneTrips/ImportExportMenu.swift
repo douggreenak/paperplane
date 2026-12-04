@@ -130,7 +130,7 @@ struct ImportExportMenu: ViewModifier {
         let items = records.compactMap { record in
             (try? record.flight()).map { ExportItem(flight: $0, notes: record.notes) }
         }
-        export = ExportDocument(text: format.text(items), type: format.type)
+        export = ExportDocument(data: format.data(items), type: format.type)
         isExporting = true
     }
 }

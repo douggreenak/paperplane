@@ -52,6 +52,7 @@ public struct LiveMapView: View {
     @AppStorage("followView") private var followView = FollowView.overhead
     @AppStorage("watchlist") private var watchlist = "[]"
     @AppStorage("layerWeather") private var showsWeather = false
+    @AppStorage("notifiesEmergencies") private var notifiesEmergencies = false
     @AppStorage("layerHazards") private var showsHazards = false
     @AppStorage("layerAirspace") private var showsAirspace = false
     private let units: UnitSystem
@@ -110,7 +111,8 @@ public struct LiveMapView: View {
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .search: SearchView(model: model)
-            case .filters: FilterView(filter: $model.filter, units: units)
+            case .filters:
+                FilterView(filter: $model.filter, units: units) { model.move(to: $0.coordinate, latitudeSpan: 1) }
             case .nearby: NearbyView(model: model, location: location, units: units)
             case .watchlist: WatchlistView(model: model)
             case .emergencies: EmergencyView(model: model)
@@ -132,6 +134,11 @@ public struct LiveMapView: View {
             await model.run()
         }
         .task(id: model.selection) { await model.loadDetails() }
+        .onChange(of: model.emergencies.map(\.id)) {
+            let fresh = model.newEmergencies()
+            guard notifiesEmergencies else { return }
+            Task { for state in fresh { await EmergencyNotifier.announce(state) } }
+        }
         .task(id: LayerKey(region: model.region, layers: layers, active: isActive)) {
             guard isActive else { return }
             // Let the map settle, then keep the layers fresh.
@@ -236,7 +243,7 @@ public struct LiveMapView: View {
             LayerContent(
                 airspace: showsAirspace ? model.airspace : [],
                 hazards: showsHazards ? model.visibleHazards : [],
-                stations: showsWeather ? model.stations : []
+                stations: showsWeather ? model.stations : [], mapHeading: mapHeading, units: units
             ) { sheet = .area }
             if let trail = model.selectedTrail, trail.points.count >= 2 {
                 MapPolyline(coordinates: trail.points.map { CLLocationCoordinate2D($0.coordinate) })
@@ -375,8 +382,7 @@ private struct AircraftMarker: View {
                 .font(.system(size: size))
                 .foregroundStyle(tint)
                 .shadow(color: .black.opacity(0.6), radius: 1)
-                // The airplane symbol points east; track is measured from north.
-                .rotationEffect(.degrees(rotates ? (state.track ?? 0) - 90 - mapHeading : 0))
+                .rotationEffect(.degrees(heading.map { (state.track ?? 0) - $0 - mapHeading } ?? 0))
                 .frame(width: 44, height: 44)
                 .background {
                     if state.emergency != nil {
@@ -409,13 +415,23 @@ private struct AircraftMarker: View {
         return isWatched ? Palette.watched : Palette.aircraft
     }
 
-    private var rotates: Bool { symbol == "airplane" }
+    /// Where the symbol points when unrotated, in degrees from north. Nil for symbols that stay upright.
+    private var heading: Double? {
+        switch symbol {
+        case "airplane": 90
+        case "paperplane.fill": 45
+        default: nil
+        }
+    }
 
     private var symbol: String {
         switch state.aircraft.category {
         case .rotorcraft: "fanblades.fill"
         case .surfaceVehicle: "car.fill"
         case .lighterThanAir: "balloon.fill"
+        case .unmanned: "drone.fill"
+        // No glider symbol exists; a paper plane is the nearest shape without an engine.
+        case .glider: "paperplane.fill"
         default: "airplane"
         }
     }

@@ -9,6 +9,8 @@ public struct FlightDraft: Sendable {
         case sameAirport
         case missingTimeZone(Airport)
         case arrivalNotAfterDeparture
+        /// The updated times put arrival before departure.
+        case updatedTimesOutOfOrder
         case tooLong
     }
 
@@ -26,6 +28,16 @@ public struct FlightDraft: Sendable {
     public var arrivalGate = ""
     public var baggageClaim = ""
     public var isCancelled = false
+    public var seat = ""
+    public var confirmationCode = ""
+    public var cabin: CabinClass?
+    /// Comma separated.
+    public var tags = ""
+    /// A changed departure the airline has announced, as a wall time.
+    public var departureEstimatedWall: Date?
+    public var departureActualWall: Date?
+    public var arrivalEstimatedWall: Date?
+    public var arrivalActualWall: Date?
     private var original: Flight?
 
     public init(now: Date = .now) {
@@ -55,6 +67,18 @@ public struct FlightDraft: Sendable {
         arrivalGate = flight.destination.gate ?? ""
         baggageClaim = flight.baggageClaim ?? ""
         isCancelled = flight.status == .cancelled
+        seat = flight.booking?.seat ?? ""
+        confirmationCode = flight.booking?.confirmationCode ?? ""
+        cabin = flight.booking?.cabin
+        tags = flight.booking?.tags?.joined(separator: ", ") ?? ""
+        func wall(_ time: Date?, _ airport: Airport) -> Date? {
+            guard let time, let zone = airport.timeZone else { return nil }
+            return WallClock.wall(from: time, in: zone)
+        }
+        departureEstimatedWall = wall(flight.origin.times.estimated, flight.origin.airport)
+        departureActualWall = wall(flight.origin.times.actual, flight.origin.airport)
+        arrivalEstimatedWall = wall(flight.destination.times.estimated, flight.destination.airport)
+        arrivalActualWall = wall(flight.destination.times.actual, flight.destination.airport)
     }
 
     public var normalizedNumber: String {
@@ -67,6 +91,11 @@ public struct FlightDraft: Sendable {
             WallClock.instant(fromWall: departureWall, in: from),
             WallClock.instant(fromWall: arrivalWall, in: to)
         )
+    }
+
+    private func updated(_ wall: Date?, at airport: Airport?) -> Date? {
+        guard let wall, let zone = airport?.timeZone else { return nil }
+        return WallClock.instant(fromWall: wall, in: zone)
     }
 
     /// Nil until both airports have time zones.
@@ -87,6 +116,18 @@ public struct FlightDraft: Sendable {
             if duration <= 0 { problems.append(.arrivalNotAfterDeparture) }
             if duration > 24 * 3600 { problems.append(.tooLong) }
         }
+        if let instants {
+            let leaves =
+                updated(departureActualWall, at: origin) ?? updated(departureEstimatedWall, at: origin)
+                ?? instants.departure
+            let lands =
+                updated(arrivalActualWall, at: destination) ?? updated(arrivalEstimatedWall, at: destination)
+                ?? instants.arrival
+            // A late departure often arrives "before it left" until the arrival is updated too, so only
+            // times the user has actually given are compared.
+            let arrivalGiven = arrivalActualWall != nil || arrivalEstimatedWall != nil
+            if arrivalGiven && lands <= leaves { problems.append(.updatedTimesOutOfOrder) }
+        }
         return problems
     }
 
@@ -95,10 +136,15 @@ public struct FlightDraft: Sendable {
         guard problems.isEmpty, let origin, let destination, let instants else { return nil }
         // Changing the number makes the stored callsign stale.
         let keepsCallsign = original.map { $0.number == normalizedNumber } ?? true
-        var departure = original?.origin.times ?? FlightTimes()
-        departure.scheduled = instants.departure
-        var arrival = original?.destination.times ?? FlightTimes()
-        arrival.scheduled = instants.arrival
+        let departure = FlightTimes(
+            scheduled: instants.departure, estimated: updated(departureEstimatedWall, at: origin),
+            actual: updated(departureActualWall, at: origin))
+        let arrival = FlightTimes(
+            scheduled: instants.arrival, estimated: updated(arrivalEstimatedWall, at: destination),
+            actual: updated(arrivalActualWall, at: destination))
+        let booking = Booking(
+            seat: seat.nonBlank?.uppercased(), confirmationCode: confirmationCode.nonBlank?.uppercased(), cabin: cabin,
+            tags: Booking.tags(from: tags))
         let previousStatus = original?.status ?? .scheduled
         return Flight(
             id: original?.id ?? UUID(),
@@ -112,7 +158,8 @@ public struct FlightDraft: Sendable {
             status: isCancelled ? .cancelled : (previousStatus == .cancelled ? .scheduled : previousStatus),
             aircraft: original?.aircraft,
             baggageClaim: baggageClaim.nonBlank,
-            registration: registration.uppercased().nonBlank
+            registration: registration.uppercased().nonBlank,
+            booking: booking.isEmpty ? nil : booking
         )
     }
 }

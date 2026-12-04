@@ -7,11 +7,21 @@ struct WatchlistView: View {
     @AppStorage("watchlist") private var storage = "[]"
     @State private var searching: ICAO24?
     @State private var message: String?
+    @State private var tail = ""
+    @State private var group = ""
+    @State private var isAdding = false
 
     var body: some View {
         let list = Watchlist(json: storage)
         NavigationStack {
             List {
+                Section("Add by tail number") {
+                    TextField("Tail number (e.g. N619AS)", text: $tail)
+                        .autocorrectionDisabled()
+                    TextField("Group or fleet (optional)", text: $group)
+                    Button("Watch") { Task { await add() } }
+                        .disabled(tail.trimmingCharacters(in: .whitespaces).isEmpty || isAdding)
+                }
                 if let message {
                     Text(message).foregroundStyle(.secondary)
                 }
@@ -21,13 +31,6 @@ struct WatchlistView: View {
                             row(item)
                         }
                     }
-                }
-            }
-            .overlay {
-                if list.items.isEmpty {
-                    ContentUnavailableView(
-                        "Nothing Watched", systemImage: "star",
-                        description: Text("Select an aircraft, open its details and choose Watch."))
                 }
             }
             .navigationTitle("Watchlist")
@@ -69,6 +72,26 @@ struct WatchlistView: View {
         }
     }
 
+    private func add() async {
+        isAdding = true
+        defer { isAdding = false }
+        let wanted = tail
+        do {
+            guard var found = try await model.watchable(registration: wanted) else {
+                message = "No aircraft is registered as \(wanted.uppercased())."
+                return
+            }
+            found.group = group.trimmingCharacters(in: .whitespaces)
+            var list = Watchlist(json: storage)
+            list.add(found)
+            storage = list.json
+            tail = ""
+            message = nil
+        } catch {
+            message = LiveMapModel.describe(error)
+        }
+    }
+
     private func remove(_ item: WatchedAircraft) {
         var list = Watchlist(json: storage)
         list.remove(item.icao24)
@@ -99,10 +122,16 @@ struct EmergencyView: View {
     @State private var worldwide: [AircraftState]?
     @State private var isSearching = false
     @State private var failure: String?
+    @AppStorage("notifiesEmergencies") private var notifies = false
 
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    Toggle("Notify me of new ones", isOn: $notifies)
+                } footer: {
+                    Text("Only while Paperplane is open, and only for aircraft in the area on the map.")
+                }
                 Section {
                     rows(model.emergencies, empty: "None among the aircraft on the map.")
                 } header: {
@@ -125,6 +154,9 @@ struct EmergencyView: View {
                 }
             }
             .navigationTitle("Emergencies")
+            .task(id: notifies) {
+                if notifies { await EmergencyNotifier.requestPermission() }
+            }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }

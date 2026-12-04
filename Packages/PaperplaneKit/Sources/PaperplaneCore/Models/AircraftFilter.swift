@@ -17,6 +17,10 @@ public struct AircraftFilter: Codable, Hashable, Sendable {
     public var categories: Set<AircraftCategory> = []
     public var militaryOnly = false
     public var hidesGroundTraffic = false
+    /// Only aircraft around this airport.
+    public var airport: Airport?
+    /// Meters, about 27 nautical miles.
+    public static let airportRadius = 50_000.0
 
     public init() {}
 
@@ -25,6 +29,7 @@ public struct AircraftFilter: Codable, Hashable, Sendable {
     public func matches(_ state: AircraftState) -> Bool {
         if hidesGroundTraffic && (state.onGround || state.aircraft.category == .surfaceVehicle) { return false }
         if militaryOnly && state.aircraft.isMilitary != true { return false }
+        if let airport, airport.coordinate.distance(to: state.coordinate) > Self.airportRadius { return false }
         if !categories.isEmpty && !categories.contains(state.aircraft.category) { return false }
         if !Self.text(airline, isPrefixOf: state.callsign) { return false }
         if !Self.text(callsign, isContainedIn: state.callsign) { return false }

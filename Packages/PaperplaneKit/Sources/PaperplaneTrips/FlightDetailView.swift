@@ -45,6 +45,7 @@ struct FlightDetailView: View {
                 ConnectionSection(flightID: id)
                 timelineSection(flight, now: now)
                 detailsSection(flight)
+                bookingSection(flight)
                 Section("Airports") {
                     ForEach([flight.origin.airport, flight.destination.airport], id: \.self) { airport in
                         NavigationLink(value: airport) { AirportRow(airport: airport) }
@@ -112,6 +113,15 @@ struct FlightDetailView: View {
             if let time {
                 Text(FlightFormat.time(time, at: end.airport)).font(Typography.value)
                 Text(FlightFormat.day(time, at: end.airport)).font(.caption).foregroundStyle(.secondary)
+                if let planned = end.times.scheduled, abs(time.timeIntervalSince(planned)) >= 60 {
+                    let late = time > planned
+                    Text(
+                        "\(FlightFormat.duration(abs(time.timeIntervalSince(planned)))) \(late ? "late" : "early") · "
+                            + "was \(FlightFormat.time(planned, at: end.airport))"
+                    )
+                    .font(.caption2)
+                    .foregroundStyle(late ? Palette.delayed : Palette.onTime)
+                }
             }
         }
     }
@@ -148,6 +158,20 @@ struct FlightDetailView: View {
     }
 
     @ViewBuilder
+    private func bookingSection(_ flight: Flight) -> some View {
+        if let booking = flight.booking {
+            Section("Your booking") {
+                if let seat = booking.seat { LabeledContent("Seat", value: seat) }
+                if let code = booking.confirmationCode {
+                    LabeledContent("Confirmation code") { Text(code).textSelection(.enabled) }
+                }
+                if let cabin = booking.cabin { LabeledContent("Cabin", value: cabin.title) }
+                if let tags = booking.tags { LabeledContent("Tags", value: tags.joined(separator: ", ")) }
+            }
+        }
+    }
+
+    @ViewBuilder
     private func detailsSection(_ flight: Flight) -> some View {
         let rows: [(LocalizedStringKey, String?)] = [
             ("Departure terminal", flight.origin.terminal),
@@ -180,7 +204,7 @@ private struct NotesEditor: View {
     }
 
     var body: some View {
-        TextField("Seat, confirmation code, reminders", text: $text, axis: .vertical)
+        TextField("Notes", text: $text, axis: .vertical)
             .lineLimit(2...8)
             .onChange(of: text) { try? FlightStore(context: context).setNotes(text, flight: id) }
     }

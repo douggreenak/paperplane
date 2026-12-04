@@ -82,6 +82,9 @@ public struct AirportPage: View {
                         Text("Local time \(time(timeline.date, in: zone))")
                     }
                 }
+                if let elevation = airport.elevation ?? services.airports.airport(code: airport.code)?.elevation {
+                    Text("Elevation \(units.altitude(meters: elevation))").foregroundStyle(.secondary)
+                }
             }
             let center = CLLocationCoordinate2D(
                 latitude: airport.coordinate.latitude, longitude: airport.coordinate.longitude)

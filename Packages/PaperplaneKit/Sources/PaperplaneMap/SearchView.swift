@@ -1,4 +1,3 @@
-import MapKit
 import PaperplaneCore
 import PaperplaneUI
 import SwiftUI
@@ -10,7 +9,7 @@ struct SearchView: View {
     @State private var text = ""
     @State private var worldwide: [AircraftState]?
     @State private var airlines: [Airline] = []
-    @State private var airports: [AirportHit] = []
+    @State private var airports: [Airport] = []
     @State private var failure: String?
     @State private var isSearching = false
     @AppStorage("recentSearches") private var recentStorage = ""
@@ -52,7 +51,8 @@ struct SearchView: View {
                 if !airports.isEmpty {
                     Section("Airports") {
                         ForEach(airports, id: \.self) { airport in
-                            Button(airport.name) {
+                            Button("\(airport.code) · \(airport.name)") {
+                                remember(airport.code)
                                 model.selection = nil
                                 model.move(to: airport.coordinate, latitudeSpan: 0.5)
                                 dismiss()
@@ -75,7 +75,8 @@ struct SearchView: View {
             .onChange(of: text) {
                 worldwide = nil
                 airlines = []
-                airports = []
+                // Airports are on the device, so they can be suggested while typing.
+                airports = AirportDatabase.bundled.search(text, limit: 5)
                 failure = nil
             }
             .navigationTitle("Search")
@@ -115,7 +116,6 @@ struct SearchView: View {
         isSearching = true
         defer { isSearching = false }
         async let foundAirlines = model.airlines(matching: query)
-        async let foundAirports = Self.airports(matching: query)
         var found: [AircraftState] = []
         var problem: String?
         do {
@@ -123,10 +123,10 @@ struct SearchView: View {
         } catch {
             problem = LiveMapModel.describe(error)
         }
-        let results = await (foundAirlines, foundAirports)
+        let results = await foundAirlines
         // The text may have changed while waiting.
         guard query == text else { return }
-        (airlines, airports) = results
+        airlines = results
         worldwide = found
         failure = problem
     }
@@ -136,24 +136,5 @@ struct SearchView: View {
         guard !query.isEmpty else { return }
         let updated = [query] + recents.filter { $0.caseInsensitiveCompare(query) != .orderedSame }
         recentStorage = updated.prefix(8).joined(separator: "\n")
-    }
-
-    private struct AirportHit: Hashable, Sendable {
-        var name: String
-        var coordinate: Coordinate
-    }
-
-    /// Airports come from Apple's map search until the airport database (#24) exists.
-    private static func airports(matching query: String) async -> [AirportHit] {
-        let request = MKLocalSearch.Request()
-        request.naturalLanguageQuery = "\(query) airport"
-        request.resultTypes = .pointOfInterest
-        request.pointOfInterestFilter = MKPointOfInterestFilter(including: [.airport])
-        let response = try? await MKLocalSearch(request: request).start()
-        return (response?.mapItems.prefix(5) ?? []).map {
-            let c = $0.location.coordinate
-            return AirportHit(
-                name: $0.name ?? "Airport", coordinate: Coordinate(latitude: c.latitude, longitude: c.longitude))
-        }
     }
 }

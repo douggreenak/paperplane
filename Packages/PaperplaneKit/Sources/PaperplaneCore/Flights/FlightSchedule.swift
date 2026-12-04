@@ -45,7 +45,11 @@ extension Flight {
     public static let boardingLead: TimeInterval = 40 * 60
 
     public var departureTime: Date? { origin.times.best }
-    public var arrivalTime: Date? { destination.times.best }
+    /// With no arrival update of its own, a departure update moves the arrival by the same amount.
+    public var arrivalTime: Date? {
+        destination.times.actual ?? destination.times.estimated
+            ?? destination.times.scheduled.map { $0.addingTimeInterval(origin.times.delay ?? 0) }
+    }
 
     public var duration: TimeInterval? {
         guard let departureTime, let arrivalTime else { return nil }

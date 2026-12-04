@@ -1,6 +1,8 @@
 import PaperplaneCore
 import SwiftUI
 import WatchConnectivity
+import WatchKit
+import WidgetKit
 
 @main
 struct PaperplaneWatchApp: App {
@@ -17,7 +19,7 @@ struct PaperplaneWatchApp: App {
 @MainActor
 @Observable
 final class WatchModel {
-    private(set) var flights = GlanceStore.load(from: .standard)
+    private(set) var flights = GlanceStore.load()
     @ObservationIgnored private var receiver: PhoneReceiver?
 
     init() {
@@ -28,8 +30,14 @@ final class WatchModel {
 
     private func receive(_ data: Data) {
         guard let flights = GlanceStore.flights(from: data) else { return }
+        // A tap on the wrist when a flight already shown moves, changes gate or is cancelled.
+        if !GlanceFlight.changes(from: self.flights, to: flights).isEmpty {
+            WKInterfaceDevice.current().play(.notification)
+        }
         self.flights = flights
-        GlanceStore.save(flights, to: .standard)
+        // The app group is how the complications read these.
+        GlanceStore.save(flights)
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }
 
@@ -90,6 +98,9 @@ struct FlightList: View {
             if flight.isCancelled {
                 Text("Cancelled").font(.caption2).foregroundStyle(.red)
             } else {
+                if let delay = flight.delayText {
+                    Text(delay).font(.caption2).foregroundStyle(.orange)
+                }
                 let departing = flight.departure > now
                 Text(
                     "\(departing ? "Departs" : "Arrives") in \(departing ? flight.departure : flight.arrival, style: .relative)"
@@ -106,6 +117,12 @@ struct FlightPage: View {
 
     var body: some View {
         List {
+            TimelineView(.periodic(from: .now, by: 60)) { timeline in
+                LabeledContent("Expected", value: flight.phase(at: timeline.date))
+            }
+            if let delay = flight.delayText {
+                LabeledContent("Departure", value: delay)
+            }
             LabeledContent("Departs", value: flight.departureText)
             LabeledContent("Arrives", value: flight.arrivalText)
             if let gate = flight.gate {

@@ -12,6 +12,9 @@ public struct GlanceFlight: Codable, Hashable, Sendable, Identifiable {
     public var arrival: Date
     public var gate: String?
     public var isCancelled: Bool
+    public var scheduledDeparture: Date?
+    public var originLocation: Coordinate?
+    public var destinationLocation: Coordinate?
 
     /// Nil without both times.
     public init?(_ flight: Flight) {
@@ -26,6 +29,37 @@ public struct GlanceFlight: Codable, Hashable, Sendable, Identifiable {
         self.arrival = arrival
         gate = flight.origin.gate
         isCancelled = flight.status == .cancelled
+        scheduledDeparture = flight.origin.times.scheduled
+        originLocation = flight.origin.airport.coordinate
+        destinationLocation = flight.destination.airport.coordinate
+    }
+
+    /// What the times say should be happening; nothing here is confirmed by the airline.
+    public func phase(at now: Date) -> String {
+        if isCancelled { return "Cancelled" }
+        if now < departure.addingTimeInterval(-Flight.boardingLead) { return "Scheduled" }
+        if now < departure { return "Boarding" }
+        return now < arrival ? "In flight" : "Landed"
+    }
+
+    /// `35m late`. Nil when on time.
+    public var delayText: String? {
+        guard let scheduledDeparture else { return nil }
+        let minutes = Int((departure.timeIntervalSince(scheduledDeparture) / 60).rounded())
+        guard minutes != 0 else { return nil }
+        let size = abs(minutes) >= 60 ? "\(abs(minutes) / 60)h \(abs(minutes) % 60)m" : "\(abs(minutes))m"
+        return "\(size) \(minutes > 0 ? "late" : "early")"
+    }
+
+    /// What changed that a traveller would want to hear about. Empty for flights not seen before.
+    public static func changes(from old: [GlanceFlight], to new: [GlanceFlight]) -> [GlanceFlight] {
+        new.filter { flight in
+            old.contains {
+                $0.id == flight.id
+                    && ($0.departure != flight.departure || $0.gate != flight.gate
+                        || $0.isCancelled != flight.isCancelled)
+            }
+        }
     }
 
     public var route: String { "\(origin) → \(destination)" }

@@ -262,6 +262,13 @@ public final class LiveMapModel {
         aircraft.values.filter { $0.emergency != nil }.sorted { $0.id.value < $1.id.value }
     }
 
+    private var announced: Set<ICAO24> = []
+
+    /// Emergencies not returned by an earlier call. An aircraft is announced once per session.
+    public func newEmergencies() -> [AircraftState] {
+        emergencies.filter { announced.insert($0.id).inserted }
+    }
+
     /// Emergency squawks anywhere the feeds can see. Costs one request per code.
     public func worldwideEmergencies() async throws -> [AircraftState] {
         var found: [ICAO24: AircraftState] = [:]
@@ -278,6 +285,21 @@ public final class LiveMapModel {
         if let state = try await provider.state(of: watched.icao24) { return state }
         guard let registration = watched.registration else { return nil }
         return try await provider.search(.registration(registration)).first { $0.id == watched.icao24 }
+    }
+
+    /// An aircraft to watch, found by tail number among what's loaded, then the feeds, then the registry.
+    /// Nil when nobody knows it.
+    public func watchable(registration: String) async throws -> WatchedAircraft? {
+        let wanted = registration.trimmingCharacters(in: .whitespaces).uppercased()
+        guard !wanted.isEmpty else { return nil }
+        func entry(_ id: ICAO24) -> WatchedAircraft { WatchedAircraft(icao24: id, registration: wanted, label: wanted) }
+        if let state = aircraft.values.first(where: { $0.aircraft.registration?.uppercased() == wanted }) {
+            return entry(state.id)
+        }
+        // The feeds only know aircraft that are transmitting; the registry also knows parked ones.
+        let live = try? await provider.search(.registration(wanted)).first
+        if let live { return entry(live.id) }
+        return try await directory?.address(registration: wanted).map(entry)
     }
 
     // MARK: - About

@@ -10,3 +10,6 @@ App/Paperplane.entitlements
 Widgets/Info.plist
 Widgets/Widgets.entitlements
 Watch/Info.plist
+Watch/Watch.entitlements
+WatchWidgets/Info.plist
+WatchWidgets/WatchWidgets.entitlements

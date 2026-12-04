@@ -103,6 +103,7 @@ targets:
     dependencies:
       - package: PaperplaneKit
         product: PaperplaneCore
+      - target: PaperplaneWatchWidgets
     info:
       path: Watch/Info.plist
       properties:
@@ -111,9 +112,38 @@ targets:
         CFBundleVersion: "1"
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.douggreenak.paperplane
+    entitlements:
+      path: Watch/Watch.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.douggreenak.paperplane]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.douggreenak.paperplane.watchkitapp
+        SWIFT_VERSION: "6.0"
+        CODE_SIGN_IDENTITY: "-"
+  PaperplaneWatchWidgets:
+    type: app-extension
+    platform: watchOS
+    deploymentTarget: "26.0"
+    sources: [WatchWidgets]
+    dependencies:
+      - package: PaperplaneKit
+        product: PaperplaneCore
+    info:
+      path: WatchWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Paperplane
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: WatchWidgets/WatchWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.douggreenak.paperplane]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.douggreenak.paperplane.watchkitapp.widgets
         SWIFT_VERSION: "6.0"
         CODE_SIGN_IDENTITY: "-"
   PaperplaneUITests:

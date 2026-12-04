@@ -7,6 +7,28 @@ public struct StationWeather: Hashable, Sendable, Identifiable {
     public var coordinate: Coordinate
     public var category: FlightCategory?
     public var raw: String
+    /// Degrees the wind blows from. Nil when variable or not reported.
+    public var windDirection: Double? = nil
+    /// Meters per second.
+    public var windSpeed: Double? = nil
+    public var temperatureCelsius: Double? = nil
+
+    public func conditions(units: UnitSystem) -> String? {
+        var parts: [String] = []
+        if let windSpeed {
+            if windSpeed == 0 {
+                parts.append("Calm")
+            } else {
+                let from = windDirection.map { "\(Int($0))°" } ?? "variable"
+                parts.append("Wind \(from) at \(units.speed(metersPerSecond: windSpeed))")
+            }
+        }
+        if let temperatureCelsius {
+            let shown = units == .imperial ? temperatureCelsius * 9 / 5 + 32 : temperatureCelsius
+            parts.append("\(Int(shown.rounded())) °\(units == .imperial ? "F" : "C")")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
 }
 
 /// A SIGMET: a warning of weather hazardous to aircraft over an area.

@@ -8,6 +8,7 @@ struct PaperplaneWidgetBundle: WidgetBundle {
     var body: some Widget {
         NextFlightWidget()
         UpcomingFlightsWidget()
+        RouteMapWidget()
         FlightLiveActivity()
     }
 }
@@ -77,6 +78,9 @@ struct NextFlightView: View {
                         .font(.caption)
                     if let gate = flight.gate, !departed {
                         Text("Gate \(gate)").font(.caption.bold())
+                    }
+                    if let delay = flight.delayText, !departed {
+                        Text(delay).font(.caption2).foregroundStyle(.orange)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

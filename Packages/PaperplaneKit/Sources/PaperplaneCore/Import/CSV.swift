@@ -53,8 +53,8 @@ public enum CSV {
     }
 }
 
-/// Reads flight logs with a header row: Paperplane's own export, and logs with date, number and airport columns
-/// such as MyFlightradar24's.
+/// Reads flight logs with a header row: Paperplane's own export, Flighty's, and logs with date, number and airport
+/// columns such as MyFlightradar24's. The other apps' column names come from third-party descriptions.
 public enum CSVImporter {
     public static func candidates(from text: String) -> [ImportCandidate] {
         var rows = CSV.parse(text.hasPrefix("\u{FEFF}") ? String(text.dropFirst()) : text)
@@ -65,8 +65,21 @@ public enum CSVImporter {
             let from = column("from", "origin", "departure airport"),
             let to = column("to", "destination", "arrival airport")
         else { return [] }
-        let departure = column("departure")
-        let arrival = column("arrival")
+        // Gate times are preferred over take off and landing.
+        let departure = column("departure", "gate departure (scheduled)", "take off (scheduled)")
+        let arrival = column("arrival", "gate arrival (scheduled)", "landing (scheduled)")
+        let actualDeparture = column("actual departure", "gate departure (actual)", "take off (actual)")
+        let actualArrival = column("actual arrival", "gate arrival (actual)", "landing (actual)")
+        let airline = column("airline")
+        let seat = column("seat", "seat number")
+        let cabin = column("cabin", "cabin class")
+        let code = column("confirmation code", "pnr")
+        let tags = column("tags")
+        let departureTerminal = column("departure terminal", "dep terminal")
+        let departureGate = column("departure gate", "dep gate")
+        let arrivalTerminal = column("arrival terminal", "arr terminal")
+        let arrivalGate = column("arrival gate", "arr gate")
+        let status = column("status", "canceled", "cancelled")
         let date = column("date")
         let departureTime = column("dep time", "departure time")
         let arrivalTime = column("arr time", "arrival time")
@@ -77,16 +90,37 @@ public enum CSVImporter {
             func value(_ index: Int?) -> String {
                 index.flatMap { $0 < row.count ? row[$0].trimmingCharacters(in: .whitespaces) : nil } ?? ""
             }
-            guard let origin = code(value(from)), let destination = code(value(to)), !value(number).isEmpty else {
+            guard let origin = self.code(value(from)), let destination = self.code(value(to)), !value(number).isEmpty
+            else {
                 return nil
             }
+            var flightNumber = value(number).uppercased().filter { !$0.isWhitespace }
+            // Some logs keep the airline's code in its own column.
+            let airlineCode = value(airline).uppercased()
+            if flightNumber.allSatisfy(\.isNumber), (2...3).contains(airlineCode.count),
+                airlineCode.allSatisfy({ $0.isLetter || $0.isNumber })
+            {
+                flightNumber = airlineCode + flightNumber
+            }
+            func text(_ index: Int?) -> String? { value(index).isEmpty ? nil : value(index) }
             var candidate = ImportCandidate(
-                number: value(number).uppercased().filter { !$0.isWhitespace }, originCode: origin,
+                number: flightNumber, originCode: origin,
                 destinationCode: destination, registration: value(registration).isEmpty ? nil : value(registration),
                 notes: unguard(value(notes)))
-            if let leaves = try? Date(value(departure), strategy: .iso8601) {
-                candidate.departure = .instant(leaves)
-                candidate.arrival = (try? Date(value(arrival), strategy: .iso8601)).map { .instant($0) }
+            let booking = Booking(
+                seat: text(seat), confirmationCode: text(code), cabin: CabinClass(label: value(cabin)),
+                tags: Booking.tags(from: value(tags).replacingOccurrences(of: ";", with: ",")))
+            candidate.booking = booking.isEmpty ? nil : booking
+            candidate.departureTerminal = text(departureTerminal)
+            candidate.departureGate = text(departureGate)
+            candidate.arrivalTerminal = text(arrivalTerminal)
+            candidate.arrivalGate = text(arrivalGate)
+            candidate.isCancelled = ["cancelled", "canceled", "true", "yes", "1"].contains(value(status).lowercased())
+            candidate.actualDeparture = moment(value(actualDeparture))
+            candidate.actualArrival = moment(value(actualArrival))
+            if let leaves = moment(value(departure)) ?? candidate.actualDeparture {
+                candidate.departure = leaves
+                candidate.arrival = moment(value(arrival)) ?? candidate.actualArrival
             } else if let day = day(value(date)) {
                 candidate.day = day
                 let leaves = seconds(value(departureTime)).map { day.addingTimeInterval($0) }
@@ -101,6 +135,15 @@ public enum CSVImporter {
             }
             return candidate
         }
+    }
+
+    /// A full ISO 8601 time, or `2026-12-10T08:00` on the airport's clocks.
+    private static func moment(_ value: String) -> ImportCandidate.Moment? {
+        if let instant = try? Date(value, strategy: .iso8601) { return .instant(instant) }
+        guard let match = value.wholeMatch(of: /(\d{4}-\d{2}-\d{2})[T ](\d{1,2}:\d{2})(?::\d{2})?/),
+            let day = day(String(match.1)), let time = seconds(String(match.2))
+        else { return nil }
+        return .wall(day.addingTimeInterval(time))
     }
 
     /// `ANC`, `PANC`, or text ending like `Anchorage / Ted Stevens (ANC/PANC)`.

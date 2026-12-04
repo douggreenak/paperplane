@@ -55,7 +55,7 @@ def main(ourairports, openflights, runways, out, runways_out):
             rank = RANK[r["type"]] + ("1" if r["scheduled_service"] == "yes" else "0")
             idents[r["ident"]] = iata
             rows.append((iata, icao, clean(r["name"]), clean(r["municipality"]), r["iso_country"],
-                         f"{here[0]:.5f}", f"{here[1]:.5f}", zone, rank))
+                         f"{here[0]:.5f}", f"{here[1]:.5f}", zone, rank, r["elevation_ft"].strip()))
     rows.sort()
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         for row in rows:

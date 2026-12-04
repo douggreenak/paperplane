@@ -18,7 +18,7 @@ jobs:
         with:
           xcode-version: latest-stable
       - name: Lint
-        run: xcrun swift-format lint --strict --recursive App Widgets Watch UITests Packages/PaperplaneKit/Sources Packages/PaperplaneKit/Tests
+        run: xcrun swift-format lint --strict --recursive App Widgets Watch WatchWidgets UITests Packages/PaperplaneKit/Sources Packages/PaperplaneKit/Tests
       - name: Test package
         run: swift test --package-path Packages/PaperplaneKit
       - name: Generate project

@@ -107,6 +107,9 @@ public struct PublicMapLayers: MapLayerSource {
         var lon: Double
         var fltCat: String?
         var rawOb: String
+        var wdir: Loose?
+        var wspd: Loose?
+        var temp: Loose?
     }
 
     static func decodeStations(_ data: Data) throws -> [StationWeather] {
@@ -114,7 +117,10 @@ public struct PublicMapLayers: MapLayerSource {
             StationWeather(
                 id: $0.icaoId, name: $0.name ?? $0.icaoId,
                 coordinate: Coordinate(latitude: $0.lat, longitude: $0.lon),
-                category: $0.fltCat.flatMap(FlightCategory.init(rawValue:)), raw: $0.rawOb)
+                category: $0.fltCat.flatMap(FlightCategory.init(rawValue:)), raw: $0.rawOb,
+                windDirection: $0.wdir?.number,
+                windSpeed: $0.wspd?.number.map { $0 * UnitConversion.metersPerSecondPerKnot },
+                temperatureCelsius: $0.temp?.number)
         }
     }
 
@@ -277,7 +283,8 @@ public struct MockMapLayers: MapLayerSource {
                 coordinate: Coordinate(
                     latitude: center.latitude - 0.8 + Double(index) * 0.45,
                     longitude: center.longitude - 1.6 + Double(index) * 0.9),
-                category: category, raw: "PP\(index)A 041553Z 17006KT 10SM BKN027 02/00 A2929")
+                category: category, raw: "PP\(index)A 041553Z 17006KT 10SM BKN027 02/00 A2929",
+                windDirection: 170 + Double(index) * 40, windSpeed: 3, temperatureCelsius: 2)
         }.filter { region.contains($0.coordinate) }
     }
 

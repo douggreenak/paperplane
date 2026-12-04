@@ -31,6 +31,8 @@ public protocol RouteDirectory: Sendable {
     func airlines(code: String) async throws -> [Airline]
     /// Nil when the airframe isn't in the registry.
     func record(of icao24: ICAO24) async throws -> AircraftRecord?
+    /// The address of a registered airframe. Nil when the registry doesn't know the tail number.
+    func address(registration: String) async throws -> ICAO24?
 }
 
 /// adsbdb.com, a free crowd-sourced database. Routes are typical ones, not today's filed plan.
@@ -78,6 +80,20 @@ public actor ADSBDBDirectory: RouteDirectory {
         }
     }
 
+    public func address(registration: String) async throws -> ICAO24? {
+        let key = registration.uppercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }
+        guard !key.isEmpty else { return nil }
+        do {
+            return try Self.decodeAddress(try await client.get(baseURL.appending(path: "aircraft/\(key)")).body)
+        } catch HTTPError.status(404) {
+            return nil
+        }
+    }
+
+    static func decodeAddress(_ data: Data) throws -> ICAO24? {
+        try JSONDecoder().decode(Envelope<RecordBody>.self, from: data).response.aircraft.mode_s.flatMap(ICAO24.init)
+    }
+
     static func decodeRecord(_ data: Data) throws -> AircraftRecord {
         let body = try JSONDecoder().decode(Envelope<RecordBody>.self, from: data).response.aircraft
         return AircraftRecord(
@@ -92,6 +108,7 @@ public actor ADSBDBDirectory: RouteDirectory {
 
     private struct RecordBody: Decodable {
         struct Entry: Decodable {
+            var mode_s: String?
             var type: String?
             var icao_type: String?
             var manufacturer: String?
@@ -185,6 +202,10 @@ public struct MockRouteDirectory: RouteDirectory {
         AircraftRecord(
             registration: "N100PP", manufacturer: "Boeing", model: "737-800", typeCode: "B738",
             owner: "Paperplane Air", country: "United States")
+    }
+
+    public func address(registration: String) async throws -> ICAO24? {
+        registration.uppercased() == "N100PP" ? ICAO24("f00064") : nil
     }
 
     public func airlines(code: String) async throws -> [Airline] {

@@ -99,6 +99,10 @@ public struct PassportView: View {
                 Metric("Countries", value: stats.countries.count.formatted())
                 Metric("CO₂ (rough)", value: "\(Int(stats.carbonKilograms.rounded()).formatted()) kg")
             }
+            GridRow {
+                // Only flights with a tail number can be counted.
+                Metric("Aircraft", value: stats.aircraft > 0 ? stats.aircraft.formatted() : nil)
+            }
         }
     }
 

@@ -29,6 +29,8 @@ public struct Airport: Codable, Hashable, Sendable {
     public var timeZoneIdentifier: String?
     /// ISO 3166 two letter code.
     public var country: String?
+    /// Meters above sea level.
+    public var elevation: Double?
 
     public init(
         iata: String? = nil,
@@ -37,7 +39,8 @@ public struct Airport: Codable, Hashable, Sendable {
         city: String? = nil,
         coordinate: Coordinate,
         timeZoneIdentifier: String? = nil,
-        country: String? = nil
+        country: String? = nil,
+        elevation: Double? = nil
     ) {
         self.iata = iata
         self.icao = icao
@@ -46,6 +49,7 @@ public struct Airport: Codable, Hashable, Sendable {
         self.coordinate = coordinate
         self.timeZoneIdentifier = timeZoneIdentifier
         self.country = country
+        self.elevation = elevation
     }
 }
 
@@ -110,6 +114,7 @@ public struct Flight: Codable, Hashable, Sendable, Identifiable {
     public var baggageClaim: String?
     /// Tail number, when known. Used to find the aircraft before it takes up this flight.
     public var registration: String?
+    public var booking: Booking?
 
     public init(
         id: UUID = UUID(),
@@ -121,7 +126,8 @@ public struct Flight: Codable, Hashable, Sendable, Identifiable {
         status: FlightStatus = .scheduled,
         aircraft: Aircraft? = nil,
         baggageClaim: String? = nil,
-        registration: String? = nil
+        registration: String? = nil,
+        booking: Booking? = nil
     ) {
         self.id = id
         self.airline = airline
@@ -133,5 +139,6 @@ public struct Flight: Codable, Hashable, Sendable, Identifiable {
         self.aircraft = aircraft
         self.baggageClaim = baggageClaim
         self.registration = registration
+        self.booking = booking
     }
 }

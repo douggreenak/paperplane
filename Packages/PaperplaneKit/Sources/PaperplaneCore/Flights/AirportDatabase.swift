@@ -23,13 +23,13 @@ public struct AirportDatabase: Sendable {
         return AirportDatabase(tsv: text)
     }()
 
-    /// Columns: IATA, ICAO, name, city, country, latitude, longitude, time zone, rank.
+    /// Columns: IATA, ICAO, name, city, country, latitude, longitude, time zone, rank, elevation in feet.
     public init(tsv: String) {
         var entries: [Entry] = []
         var byCode: [String: Int] = [:]
         for line in tsv.split(separator: "\n") {
             let f = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
-            guard f.count == 9, let latitude = Double(f[5]), let longitude = Double(f[6]) else { continue }
+            guard f.count == 10, let latitude = Double(f[5]), let longitude = Double(f[6]) else { continue }
             let airport = Airport(
                 iata: f[0].nonBlank,
                 icao: f[1].nonBlank,
@@ -37,7 +37,8 @@ public struct AirportDatabase: Sendable {
                 city: f[3].nonBlank,
                 coordinate: Coordinate(latitude: latitude, longitude: longitude),
                 timeZoneIdentifier: f[7].nonBlank,
-                country: f[4].nonBlank
+                country: f[4].nonBlank,
+                elevation: Double(f[9]).map { $0 * UnitConversion.metersPerFoot }
             )
             for code in [airport.iata, airport.icao].compactMap({ $0 }) {
                 byCode[code] = entries.count

@@ -14,15 +14,26 @@ public enum Exporter {
     public static func csv(_ items: [ExportItem]) -> String {
         let header = [
             "Flight number", "From", "To", "Departure", "Arrival", "Airline", "Registration", "Status", "Notes",
+            "Actual departure", "Actual arrival", "Seat", "Cabin", "Confirmation code", "Tags",
+            "Departure terminal", "Departure gate", "Arrival terminal", "Arrival gate",
         ]
         let rows = items.map { item in
             let f = item.flight
-            return [
+            // Scheduled and actual times stay apart so that an import gets both back.
+            let columns: [String?] = [
                 f.number, f.origin.airport.code, f.destination.airport.code,
-                f.departureTime?.formatted(.iso8601) ?? "", f.arrivalTime?.formatted(.iso8601) ?? "",
-                f.airline?.name ?? "", f.registration ?? "", f.status == .cancelled ? "cancelled" : "",
+                (f.origin.times.scheduled ?? f.departureTime)?.formatted(.iso8601),
+                (f.destination.times.scheduled ?? f.arrivalTime)?.formatted(.iso8601),
+                f.airline?.name, f.registration, f.status == .cancelled ? "cancelled" : nil,
                 spreadsheetSafe(item.notes),
+                f.origin.times.actual?.formatted(.iso8601), f.destination.times.actual?.formatted(.iso8601),
+                f.booking?.seat.map(spreadsheetSafe), f.booking?.cabin?.title,
+                f.booking?.confirmationCode.map(spreadsheetSafe),
+                f.booking?.tags.map { spreadsheetSafe($0.joined(separator: "; ")) },
+                f.origin.terminal.map(spreadsheetSafe), f.origin.gate.map(spreadsheetSafe),
+                f.destination.terminal.map(spreadsheetSafe), f.destination.gate.map(spreadsheetSafe),
             ]
+            return columns.map { $0 ?? "" }
         }
         return ([header] + rows).map(CSV.line).joined(separator: "\r\n") + "\r\n"
     }

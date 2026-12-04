@@ -5,6 +5,9 @@ struct FilterView: View {
     @Environment(\.dismiss) private var dismiss
     @Binding var filter: AircraftFilter
     let units: UnitSystem
+    /// Called with a newly chosen airport so the map can show it.
+    var show: (Airport) -> Void = { _ in }
+    @State private var code = ""
 
     var body: some View {
         NavigationStack {
@@ -16,6 +19,14 @@ struct FilterView: View {
                     TextField("Aircraft type (e.g. B738)", text: $filter.typeCode)
                 }
                 .autocorrectionDisabled()
+                Section("Near an airport") {
+                    TextField("Airport code (e.g. ANC)", text: $code)
+                        .autocorrectionDisabled()
+                        .onChange(of: code) { choose() }
+                    if let airport = filter.airport {
+                        LabeledContent(airport.name, value: airport.code)
+                    }
+                }
                 Section("Altitude (\(altitudeUnit.name))") {
                     bound("Minimum", $filter.minimumAltitude, scale: altitudeUnit.meters)
                     bound("Maximum", $filter.maximumAltitude, scale: altitudeUnit.meters)
@@ -35,11 +46,15 @@ struct FilterView: View {
                 }
             }
             .formStyle(.grouped)
+            .onAppear { code = filter.airport?.code ?? "" }
             .navigationTitle("Filters")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Reset") { filter = AircraftFilter() }
-                        .disabled(!filter.isActive)
+                    Button("Reset") {
+                        filter = AircraftFilter()
+                        code = ""
+                    }
+                    .disabled(!filter.isActive)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
@@ -47,6 +62,14 @@ struct FilterView: View {
             }
         }
         .sheetSizing()
+    }
+
+    private func choose() {
+        let found = AirportDatabase.bundled.airport(code: code)
+        // Half typed codes leave no filter rather than the previous one.
+        guard found != filter.airport else { return }
+        filter.airport = found
+        if let found { show(found) }
     }
 
     private var altitudeUnit: (name: String, meters: Double) {

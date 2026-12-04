@@ -61,13 +61,31 @@ struct FlightEditor: View {
                         LabeledContent("Duration", value: FlightFormat.duration(duration))
                     }
                 }
+                Section("Your booking") {
+                    field("Seat", $draft.seat, hint: "Optional")
+                    field("Confirmation code", $draft.confirmationCode, hint: "Optional")
+                    Picker("Cabin", selection: $draft.cabin) {
+                        Text("Not set").tag(CabinClass?.none)
+                        ForEach(CabinClass.allCases, id: \.self) { Text($0.title).tag(CabinClass?.some($0)) }
+                    }
+                    field("Tags", $draft.tags, hint: "Separate with commas")
+                }
+                .autocorrectionDisabled()
+                if !isNew {
+                    Section("Changes") {
+                        updatedTime("New departure time", $draft.departureEstimatedWall, from: draft.departureWall)
+                        updatedTime("Actual departure", $draft.departureActualWall, from: draft.departureWall)
+                        updatedTime("New arrival time", $draft.arrivalEstimatedWall, from: draft.arrivalWall)
+                        updatedTime("Actual arrival", $draft.arrivalActualWall, from: draft.arrivalWall)
+                    }
+                }
                 Section("Details") {
-                    TextField("Tail number, to find your plane", text: $draft.registration)
-                    TextField("Departure terminal", text: $draft.departureTerminal)
-                    TextField("Departure gate", text: $draft.departureGate)
-                    TextField("Arrival terminal", text: $draft.arrivalTerminal)
-                    TextField("Arrival gate", text: $draft.arrivalGate)
-                    TextField("Baggage claim", text: $draft.baggageClaim)
+                    field("Tail number", $draft.registration, hint: "To find your plane")
+                    field("Departure terminal", $draft.departureTerminal, hint: "Optional")
+                    field("Departure gate", $draft.departureGate, hint: "Optional")
+                    field("Arrival terminal", $draft.arrivalTerminal, hint: "Optional")
+                    field("Arrival gate", $draft.arrivalGate, hint: "Optional")
+                    field("Baggage claim", $draft.baggageClaim, hint: "Optional")
                     Picker("Trip", selection: $tripID) {
                         Text("None").tag(UUID?.none)
                         ForEach(trips) { Text($0.name).tag(UUID?.some($0.id)) }
@@ -124,6 +142,28 @@ struct FlightEditor: View {
             .environment(\.timeZone, WallClock.utc)
     }
 
+    /// A text field whose name stays visible once it's filled in.
+    private func field(_ title: LocalizedStringKey, _ text: Binding<String>, hint: LocalizedStringKey) -> some View {
+        LabeledContent(title) {
+            TextField(title, text: text, prompt: Text(hint))
+                .labelsHidden()
+                .multilineTextAlignment(.trailing)
+        }
+    }
+
+    /// A time that's only there once switched on.
+    @ViewBuilder
+    private func updatedTime(_ title: LocalizedStringKey, _ time: Binding<Date?>, from planned: Date) -> some View {
+        Toggle(
+            title,
+            isOn: Binding(get: { time.wrappedValue != nil }, set: { time.wrappedValue = $0 ? planned : nil }))
+        if time.wrappedValue != nil {
+            // The switch above already names it.
+            timePicker(title, Binding(get: { time.wrappedValue ?? planned }, set: { time.wrappedValue = $0 }))
+                .labelsHidden()
+        }
+    }
+
     /// Missing fields are obvious from the form; only explain the less obvious problems.
     private var visibleProblem: String? {
         for problem in draft.problems {
@@ -133,6 +173,7 @@ struct FlightEditor: View {
                 return "The time zone for \(airport.code) couldn't be found. Connect to the internet and pick it again."
             case .arrivalNotAfterDeparture: return "Arrival must be after departure."
             case .tooLong: return "That flight would last more than a day. Check the dates."
+            case .updatedTimesOutOfOrder: return "The updated arrival must be after the departure."
             case .missingNumber, .missingOrigin, .missingDestination: continue
             }
         }
