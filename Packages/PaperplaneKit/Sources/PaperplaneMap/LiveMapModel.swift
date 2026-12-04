@@ -1,0 +1,217 @@
+import Foundation
+import Observation
+import PaperplaneCore
+
+/// Live traffic for the visible part of the map, plus details about the selected aircraft.
+@MainActor
+@Observable
+public final class LiveMapModel {
+    public private(set) var aircraft: [ICAO24: AircraftState] = [:]
+    public private(set) var warning: String?
+    public private(set) var lastUpdate: Date?
+    public var selection: ICAO24? {
+        didSet {
+            guard selection != oldValue else { return }
+            route = nil
+            history = nil
+            isFollowing = false
+        }
+    }
+    public var filter = AircraftFilter()
+    public var isFollowing = false
+    /// What the user can see.
+    public private(set) var viewport: BoundingBox
+    /// What is being polled. Slightly larger than the viewport, so small pans cost no requests.
+    public private(set) var region: BoundingBox
+    /// Set to move the map.
+    public private(set) var cameraTarget: CameraTarget?
+    public private(set) var route: FlightRoute?
+
+    private var history: Track?
+    private var trails: [ICAO24: Track] = [:]
+    private let provider: any FlightDataProvider
+    private let directory: (any RouteDirectory)?
+    private let interval: TimeInterval
+    /// Contacts not heard from for this long are removed.
+    private let expiry: TimeInterval
+
+    private static let padding = 1.2
+    private static let trailLimit = 300
+
+    public struct CameraTarget: Equatable, Sendable {
+        public let id = UUID()
+        public var region: BoundingBox
+    }
+
+    public init(
+        provider: any FlightDataProvider,
+        region: BoundingBox,
+        directory: (any RouteDirectory)? = nil,
+        interval: TimeInterval = 20,
+        expiry: TimeInterval = 90
+    ) {
+        self.provider = provider
+        self.directory = directory
+        viewport = region
+        self.region = region.scaled(by: Self.padding)
+        self.interval = interval
+        self.expiry = expiry
+    }
+
+    public var selected: AircraftState? {
+        selection.flatMap { aircraft[$0] }
+    }
+
+    /// Aircraft passing the filter. The selection is always included.
+    public var filtered: [AircraftState] {
+        guard filter.isActive else { return Array(aircraft.values) }
+        return aircraft.values.filter { $0.id == selection || filter.matches($0) }
+    }
+
+    /// The selected aircraft's path: provider history plus what has been observed since.
+    public var selectedTrail: Track? {
+        guard let selection else { return nil }
+        let observed = trails[selection] ?? Track(icao24: selection)
+        let trail = history.map { observed.merged(with: $0) } ?? observed
+        return trail.points.isEmpty ? nil : trail
+    }
+
+    public func updateViewport(_ visible: BoundingBox) {
+        viewport = visible
+        let zoomedFarIn = visible.latitudeSpan < region.latitudeSpan / 2
+        if zoomedFarIn || !region.contains(visible) {
+            region = visible.scaled(by: Self.padding)
+        }
+    }
+
+    public func move(to center: Coordinate, latitudeSpan: Double = 2) {
+        cameraTarget = CameraTarget(
+            region: BoundingBox(center: center, latitudeSpan: latitudeSpan, longitudeSpan: latitudeSpan * 1.5))
+    }
+
+    /// Selects an aircraft that may be anywhere in the world and brings it into view.
+    public func focus(on state: AircraftState) {
+        record([state])
+        selection = state.id
+        move(to: state.coordinate)
+    }
+
+    /// Polls the current region until cancelled. Restart it when the region changes.
+    public func run() async {
+        // Let the map settle so that panning doesn't spend the request budget.
+        guard (try? await Task.sleep(for: .milliseconds(700))) != nil else { return }
+        for await result in provider.updates(in: region, every: interval) {
+            guard !Task.isCancelled else { return }
+            apply(result)
+        }
+    }
+
+    /// Fetches route and history for the selection. Both are extras: failures leave them empty.
+    public func loadDetails() async {
+        guard let selection, let state = aircraft[selection] else { return }
+        let callsign = state.callsign
+        async let foundRoute = lookUpRoute(callsign)
+        async let foundHistory = try? provider.track(of: selection)
+        let (route, history) = await (foundRoute, foundHistory)
+        guard self.selection == selection, !Task.isCancelled else { return }
+        self.route = route
+        self.history = history
+    }
+
+    private func lookUpRoute(_ callsign: String?) async -> FlightRoute? {
+        guard let callsign, let directory else { return nil }
+        return try? await directory.route(callsign: callsign)
+    }
+
+    // MARK: - Search
+
+    /// Already-loaded aircraft whose identifiers contain the text. Costs no requests.
+    public func loadedMatches(for text: String) -> [AircraftState] {
+        let query = SearchTerm(text).text
+        guard query.count >= 2 else { return [] }
+        return aircraft.values
+            .filter { state in
+                [state.callsign, state.aircraft.registration, state.aircraft.typeCode, state.id.value.uppercased()]
+                    .contains { $0?.uppercased().contains(query) == true }
+            }
+            .sorted { ($0.callsign ?? $0.id.value) < ($1.callsign ?? $1.id.value) }
+    }
+
+    /// Asks the feeds for matching aircraft anywhere, stopping at the first kind of lookup that finds some.
+    public func searchWorldwide(for text: String) async throws -> [AircraftState] {
+        let term = SearchTerm(text)
+        var queries = term.directQueries
+        if let flight = term.iataFlight, let directory {
+            let callsigns = try await directory.airlines(code: flight.airline)
+                .compactMap(\.icao)
+                .map { AircraftQuery.callsign($0 + flight.number) }
+            queries.insert(contentsOf: callsigns, at: 0)
+        }
+        for query in queries {
+            let found = try await provider.search(query)
+            if !found.isEmpty { return found }
+        }
+        return []
+    }
+
+    /// Airlines for a two or three character code.
+    public func airlines(matching text: String) async -> [Airline] {
+        let code = SearchTerm(text).text
+        guard (2...3).contains(code.count), let directory else { return [] }
+        return (try? await directory.airlines(code: code)) ?? []
+    }
+
+    // MARK: - Nearby
+
+    /// Airborne aircraft within `radius` meters, closest first.
+    public func nearby(to center: Coordinate, radius: Double = 100_000) async throws -> [NearbyAircraft] {
+        let span = radius / 111_000 * 2
+        let box = BoundingBox(
+            center: center,
+            latitudeSpan: span,
+            longitudeSpan: min(360, span / max(0.1, cos(center.latitude * .pi / 180)))
+        )
+        let snapshot = try await provider.snapshot(in: box)
+        record(snapshot.aircraft)
+        return NearbyAircraft.sorted(snapshot.aircraft, from: center, within: radius)
+    }
+
+    // MARK: - Updates
+
+    func apply(_ result: Result<AircraftSnapshot, any Error>) {
+        switch result {
+        case .success(let snapshot):
+            record(snapshot.aircraft)
+            let cutoff = snapshot.fetchedAt.addingTimeInterval(-expiry)
+            aircraft = aircraft.filter { $0.value.positionTime >= cutoff || $0.key == selection }
+            trails = trails.filter { aircraft[$0.key] != nil }
+            lastUpdate = snapshot.fetchedAt
+            if !snapshot.isComplete {
+                warning = "Zoom in to see all traffic"
+            } else if !snapshot.failures.isEmpty {
+                warning = "Some feeds are unavailable"
+            } else {
+                warning = nil
+            }
+        case .failure(let error):
+            warning = Self.describe(error)
+        }
+    }
+
+    private func record(_ states: [AircraftState]) {
+        for state in states {
+            // A feed can lag behind what another already told us.
+            let merged = aircraft[state.id]?.merged(with: state) ?? state
+            aircraft[state.id] = merged
+            trails[state.id, default: Track(icao24: state.id)].append(merged, limit: Self.trailLimit)
+        }
+    }
+
+    static func describe(_ error: any Error) -> String {
+        switch error {
+        case HTTPError.rateLimited: "Free feed limit reached. Try again later."
+        case is URLError: "No connection to the flight feeds"
+        default: "Flight feeds are unavailable"
+        }
+    }
+}

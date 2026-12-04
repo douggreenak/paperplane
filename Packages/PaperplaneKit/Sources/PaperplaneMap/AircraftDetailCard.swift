@@ -1,0 +1,153 @@
+import Charts
+import PaperplaneCore
+import PaperplaneUI
+import SwiftUI
+
+struct AircraftDetailCard: View {
+    @Bindable var model: LiveMapModel
+    let state: AircraftState
+    let units: UnitSystem
+    @State private var showsGraph = false
+
+    var body: some View {
+        GlassCard {
+            VStack(alignment: .leading, spacing: Spacing.medium) {
+                header
+                if let route = model.route {
+                    routeRow(route)
+                }
+                Grid(horizontalSpacing: Spacing.medium, verticalSpacing: Spacing.small) {
+                    GridRow {
+                        Metric(
+                            "Altitude",
+                            value: state.onGround ? "Ground" : state.altitude.map { units.altitude(meters: $0) })
+                        Metric("Speed", value: state.groundSpeed.map { units.speed(metersPerSecond: $0) })
+                        Metric("Heading", value: state.track.map { "\(Int($0.rounded()) % 360)°" })
+                    }
+                    GridRow {
+                        Metric(
+                            "Vertical rate", value: state.verticalRate.map { units.verticalRate(metersPerSecond: $0) })
+                        Metric("Squawk", value: state.squawk)
+                        Metric("ICAO 24", value: state.id.value.uppercased())
+                    }
+                }
+                if showsGraph, let trail = model.selectedTrail {
+                    TrailGraph(trail: trail, units: units)
+                }
+                HStack {
+                    Toggle("Follow", systemImage: "location.north.line", isOn: $model.isFollowing)
+                    Toggle("Graph", systemImage: "chart.xyaxis.line", isOn: $showsGraph)
+                        .disabled((model.selectedTrail?.points.count ?? 0) < 2)
+                    Spacer()
+                    VStack(alignment: .trailing) {
+                        Text(state.source.rawValue)
+                        Text("Seen \(state.positionTime, style: .relative) ago")
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                }
+                .toggleStyle(.button)
+                .buttonStyle(.glass)
+                .font(.caption)
+            }
+        }
+        .frame(maxWidth: 440)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("aircraftCard")
+    }
+
+    private var header: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading) {
+                Text(state.callsign ?? state.id.value.uppercased())
+                    .font(Typography.flightNumber)
+                Text(subtitle)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Close", systemImage: "xmark") { model.selection = nil }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+        }
+    }
+
+    private func routeRow(_ route: FlightRoute) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.xSmall) {
+            HStack {
+                Text(code(route.origin)).font(Typography.flightNumber)
+                Image(systemName: "arrow.right").foregroundStyle(.secondary)
+                Text(code(route.destination)).font(Typography.flightNumber)
+                Spacer()
+                if let number = route.flightNumber {
+                    Text(number).font(Typography.value)
+                }
+            }
+            Text("\(route.origin.city ?? route.origin.name) to \(route.destination.city ?? route.destination.name)")
+                .font(.caption)
+            // Routes are looked up by callsign, so they can be out of date.
+            Text(["Usual route for this callsign", route.airline?.name].compactMap { $0 }.joined(separator: " · "))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func code(_ airport: Airport) -> String {
+        airport.iata ?? airport.icao ?? "—"
+    }
+
+    private var subtitle: String {
+        let military = state.aircraft.isMilitary == true ? "Military" : nil
+        let parts = [state.aircraft.registration, state.aircraft.typeCode, state.originCountry, military]
+            .compactMap { $0 }
+        return parts.isEmpty ? "No registration data" : parts.joined(separator: " · ")
+    }
+}
+
+/// Altitude over time, and speed where the feed history has it.
+struct TrailGraph: View {
+    let trail: Track
+    let units: UnitSystem
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.small) {
+            chart("Altitude (\(units == .metric ? "m" : "ft"))", color: Palette.accent) { point in
+                point.altitude.map { units == .metric ? $0 : $0 / UnitConversion.metersPerFoot }
+            }
+            chart("Speed (\(speedName))", color: Palette.delayed) { point in
+                point.groundSpeed.map { speed in
+                    switch units {
+                    case .aviation: speed / UnitConversion.metersPerSecondPerKnot
+                    case .metric: speed * 3.6
+                    case .imperial: speed / 0.44704
+                    }
+                }
+            }
+        }
+    }
+
+    private var speedName: String {
+        switch units {
+        case .aviation: "kt"
+        case .metric: "km/h"
+        case .imperial: "mph"
+        }
+    }
+
+    @ViewBuilder
+    private func chart(_ title: String, color: Color, value: (TrackPoint) -> Double?) -> some View {
+        let samples = trail.points.compactMap { point in value(point).map { (time: point.time, value: $0) } }
+        if samples.count >= 2 {
+            VStack(alignment: .leading) {
+                Text(title).font(Typography.label).foregroundStyle(.secondary)
+                Chart(samples, id: \.time) { sample in
+                    LineMark(x: .value("Time", sample.time), y: .value(title, sample.value))
+                        .foregroundStyle(color)
+                }
+                .frame(height: 70)
+            }
+        }
+    }
+}

@@ -1,0 +1,131 @@
+import Foundation
+import PaperplaneCore
+import Testing
+
+@testable import PaperplaneMap
+
+private func state(_ i: Int, latitude: Double, longitude: Double, time: TimeInterval = 0) -> AircraftState {
+    AircraftState(
+        aircraft: Aircraft(icao24: ICAO24(String(format: "%06x", i))!),
+        coordinate: Coordinate(latitude: latitude, longitude: longitude),
+        positionTime: Date(timeIntervalSince1970: time),
+        source: .mock
+    )
+}
+
+private func total(_ items: [MapItem]) -> Int {
+    items.reduce(0) {
+        if case .cluster(_, _, let count) = $1 { $0 + count } else { $0 + 1 }
+    }
+}
+
+struct ClusteringTests {
+    let region = BoundingBox(south: 0, west: 0, north: 10, east: 10)
+
+    @Test func smallCountsAreNotClustered() {
+        let states = [
+            state(1, latitude: 1, longitude: 1), state(2, latitude: 1, longitude: 1),
+            state(3, latitude: 50, longitude: 1),
+        ]
+        #expect(Clustering.items(for: states, in: region).count == 2)
+    }
+
+    @Test func clusteringKeepsEveryAircraftAndTheSelection() {
+        let states = (0..<10_000).map { state($0, latitude: Double($0 % 100) / 10, longitude: Double($0 / 100) / 10) }
+        let selected = states[5].id
+        let items = Clustering.items(for: states, in: region, selected: selected)
+        #expect(total(items) == 10_000)
+        #expect(items.count <= 122)
+        #expect(items.contains { $0.id == selected.value })
+    }
+
+    @Test func clusterAcrossAntimeridianStaysThere() {
+        let box = BoundingBox(south: -5, west: 175, north: 5, east: -175)
+        let states = [state(1, latitude: 0, longitude: 179.9), state(2, latitude: 0, longitude: -179.9)]
+        let items = Clustering.items(for: states, in: box, limit: 1, divisions: 1)
+        guard case .cluster(_, let coordinate, 2) = items.first else {
+            Issue.record("expected one cluster, got \(items)")
+            return
+        }
+        #expect(abs(coordinate.longitude) > 179.9)
+    }
+}
+
+@MainActor
+struct LiveMapModelTests {
+    let model = LiveMapModel(provider: MockProvider(count: 0), region: .world)
+
+    @Test func expiresStaleContactsButKeepsSelection() {
+        model.apply(
+            .success(
+                AircraftSnapshot(
+                    aircraft: [state(1, latitude: 0, longitude: 0), state(2, latitude: 0, longitude: 0)],
+                    fetchedAt: Date(timeIntervalSince1970: 0))))
+        model.selection = state(2, latitude: 0, longitude: 0).id
+        model.apply(.success(AircraftSnapshot(aircraft: [], fetchedAt: Date(timeIntervalSince1970: 1000))))
+        #expect(model.aircraft.keys.map(\.value) == ["000002"])
+    }
+
+    @Test func failureKeepsTrafficAndWarns() {
+        model.apply(
+            .success(
+                AircraftSnapshot(
+                    aircraft: [state(1, latitude: 0, longitude: 0)], fetchedAt: Date(timeIntervalSince1970: 0))))
+        model.apply(.failure(HTTPError.rateLimited(retryAfter: nil)))
+        #expect(model.aircraft.count == 1)
+        #expect(model.warning?.contains("limit") == true)
+    }
+}
+
+@MainActor
+struct LiveMapFeatureTests {
+    private func model() -> LiveMapModel {
+        LiveMapModel(
+            provider: MockProvider(count: 20),
+            region: BoundingBox(
+                center: Coordinate(latitude: 61.17, longitude: -149.99), latitudeSpan: 4, longitudeSpan: 8),
+            directory: MockRouteDirectory()
+        )
+    }
+
+    @Test func smallPansKeepTheQueriedRegion() {
+        let model = model()
+        let queried = model.region
+        let nudged = BoundingBox(
+            center: Coordinate(latitude: 61.3, longitude: -149.8), latitudeSpan: 4, longitudeSpan: 8)
+        model.updateViewport(nudged)
+        #expect(model.region == queried)
+        model.updateViewport(nudged.scaled(by: 0.25))
+        #expect(model.region != queried)
+        let far = BoundingBox(center: Coordinate(latitude: 0, longitude: 0), latitudeSpan: 4, longitudeSpan: 8)
+        model.updateViewport(far)
+        #expect(model.region.contains(far))
+    }
+
+    @Test func flightNumberFindsAircraftByCallsign() async throws {
+        let found = try await model().searchWorldwide(for: "PP 105")
+        #expect(found.map(\.callsign) == ["PPL105"])
+    }
+
+    @Test func selectingLoadsRouteAndHistoryThenClears() async throws {
+        let model = model()
+        let state = try #require(try await model.searchWorldwide(for: "PPL105").first)
+        model.focus(on: state)
+        await model.loadDetails()
+        #expect(model.route?.destination.iata == "SEA")
+        #expect((model.selectedTrail?.points.count ?? 0) > 10)
+        #expect(model.loadedMatches(for: "ppl105").count == 1)
+        model.selection = nil
+        #expect(model.route == nil && model.selectedTrail == nil)
+    }
+
+    @Test func filterKeepsSelectionVisible() async throws {
+        let model = model()
+        let results = try await model.nearby(to: Coordinate(latitude: 61.17, longitude: -149.99))
+        #expect(results.count > 1)
+        #expect(zip(results, results.dropFirst()).allSatisfy { $0.distance <= $1.distance })
+        model.selection = results[0].id
+        model.filter.callsign = "NOMATCH"
+        #expect(model.filtered.map(\.id) == [results[0].id])
+    }
+}

@@ -1,0 +1,77 @@
+name: Paperplane
+options:
+  bundleIdPrefix: com.douggreenak
+  deploymentTarget:
+    iOS: "26.0"
+    macOS: "26.0"
+packages:
+  PaperplaneKit:
+    path: Packages/PaperplaneKit
+targets:
+  Paperplane:
+    type: application
+    supportedDestinations: [iOS, macOS]
+    sources: [App]
+    dependencies:
+      - package: PaperplaneKit
+        product: PaperplaneCore
+      - package: PaperplaneKit
+        product: PaperplaneUI
+      - package: PaperplaneKit
+        product: PaperplaneMap
+      - package: PaperplaneKit
+        product: PaperplaneTrips
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Paperplane
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        LSApplicationCategoryType: public.app-category.travel
+        UILaunchScreen: {}
+        NSLocationWhenInUseUsageDescription: Paperplane uses your location to list aircraft near you.
+        NSLocationUsageDescription: Paperplane uses your location to list aircraft near you.
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    entitlements:
+      path: App/Paperplane.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.personal-information.location: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.douggreenak.paperplane
+        SWIFT_VERSION: "6.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "-"
+  PaperplaneUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Paperplane
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Paperplane:
+    build:
+      targets:
+        Paperplane: all
+    run:
+      config: Debug
+  PaperplaneUITests:
+    build:
+      targets:
+        Paperplane: all
+        PaperplaneUITests: [test]
+    test:
+      targets: [PaperplaneUITests]

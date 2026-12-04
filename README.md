@@ -9,7 +9,23 @@ A single app that replaces **Flighty** and **Flightradar24**: a beautiful person
 
 ## Status
 
-Planning. See [docs/ROADMAP.md](docs/ROADMAP.md), the [issues](../../issues) and the GitHub Roadmap project.
+Foundation (phase 0) and most of the live map (phase 1). See [docs/ROADMAP.md](docs/ROADMAP.md), the [issues](../../issues) and the GitHub Roadmap project.
+
+## Build
+
+```sh
+brew install xcodegen
+xcodegen generate            # creates Paperplane.xcodeproj
+open Paperplane.xcodeproj
+swift test --package-path Packages/PaperplaneKit
+xcodebuild test -project Paperplane.xcodeproj -scheme PaperplaneUITests -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
+```
+
+The UI tests have not passed yet: on the first development machine the test runner hung before connecting on both the
+iOS 26.5 and 27.0 simulators, so CI does not run them.
+
+The modules `PaperplaneCore`, `PaperplaneUI`, `PaperplaneMap` and `PaperplaneTrips` are targets of one local package,
+`Packages/PaperplaneKit`. Settings has a demo traffic switch for working without the live feeds.
 
 ## Docs
 
@@ -19,6 +35,7 @@ Planning. See [docs/ROADMAP.md](docs/ROADMAP.md), the [issues](../../issues) and
 | [FEATURE_PARITY](docs/FEATURE_PARITY.md) | Every Flighty and Flightradar24 feature, mapped to an issue |
 | [DATA_SOURCES](docs/DATA_SOURCES.md) | Where flight data comes from, limits and provider strategy |
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | App, backend and data design |
+| [PERSISTENCE](docs/PERSISTENCE.md) | SwiftData schema, migrations and the CloudKit decision |
 
 ## Requirements
 

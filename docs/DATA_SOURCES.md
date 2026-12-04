@@ -12,6 +12,26 @@ Verify each provider's current terms, rate limits and pricing before depending o
 | ADS-B Exchange | Paid API | Unfiltered feed |
 | Own receiver (RTL-SDR) | Hardware cost | Possible later for local coverage and feeding |
 
+### Observed limits (2026-12-03)
+
+- adsb.lol sends `x-ratelimit-limit: 500` with a 24 hour window
+- OpenSky anonymous access has 400 credits a day; a small bounding box costs 1, a worldwide query 4
+- Airplanes.live answered HTTP 403 and asks clients to email contact@airplanes.live first. The provider exists but is not enabled
+- adsb.lol queries are capped at a 250 nautical mile radius, so wide views are only partly covered by it
+
+Polling both feeds every 20 seconds uses up a day's allowance in roughly 2 to 3 hours of open map.
+
+## Lookups used by the live map
+
+| Source | Used for | Notes |
+|---|---|---|
+| adsbdb.com | Route and airline by callsign | Free, crowd-sourced. Shows the usual route for a callsign, which can be wrong for today's flight |
+| OpenSky `/tracks/all` | Path flown so far | Marked experimental by OpenSky, no speed values. Charged as 4 credits here |
+| adsb.lol `/v2/callsign`, `/reg`, `/type` | Worldwide search | Counts against the 500 daily requests. Only finds aircraft currently being received |
+| Apple `MKLocalSearch` | Airport search | Stand-in until the airport database (#24) |
+
+Selecting an aircraft costs about 4 OpenSky credits.
+
 ## Schedules, gates, delays, history
 
 Free sources are weak here. Options to evaluate: AeroDataBox, AviationStack, FlightAware AeroAPI, Cirium, OAG. Delay prediction will be our own model fed by history, weather and inbound aircraft position.

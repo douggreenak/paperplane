@@ -1,0 +1,107 @@
+import PaperplaneCore
+import PaperplaneMap
+import PaperplaneTrips
+import PaperplaneUI
+import SwiftData
+import SwiftUI
+
+@main
+struct PaperplaneApp: App {
+    private let container: ModelContainer
+    private let liveProvider: any FlightDataProvider = MergedProvider([ReadsbProvider.adsbLol(), OpenSkyProvider()])
+    private let directory: any RouteDirectory = ADSBDBDirectory()
+
+    init() {
+        do {
+            container = try FlightStore.makeContainer()
+        } catch {
+            // Don't delete the user's data to recover; run without persistence instead.
+            assertionFailure("Could not open the flight store: \(error)")
+            container = try! FlightStore.makeContainer(inMemory: true)
+        }
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            RootView(liveProvider: liveProvider, directory: directory)
+        }
+        .modelContainer(container)
+    }
+}
+
+struct RootView: View {
+    let liveProvider: any FlightDataProvider
+    let directory: any RouteDirectory
+    @AppStorage("units") private var units = UnitSystem.aviation
+    @AppStorage("demoData") private var demoData = false
+
+    var body: some View {
+        TabView {
+            Tab("Map", systemImage: "map") {
+                LiveMapView(model: makeMapModel(), location: makeLocation(), units: units)
+                    // Rebuild the map when the data source changes.
+                    .id(demoData)
+            }
+            Tab("My Flights", systemImage: "airplane.departure") {
+                MyFlightsView()
+            }
+            Tab("Settings", systemImage: "gearshape") {
+                SettingsView()
+            }
+        }
+        .tabViewStyle(.sidebarAdaptable)
+    }
+
+    /// Ted Stevens Anchorage International.
+    private static let start = Coordinate(latitude: 61.17, longitude: -149.99)
+
+    private func makeLocation() -> UserLocation {
+        demoData ? UserLocation(fixed: Self.start) : UserLocation()
+    }
+
+    private func makeMapModel() -> LiveMapModel {
+        let start = Self.start
+        return LiveMapModel(
+            provider: demoData ? MockProvider(center: start) : liveProvider,
+            region: BoundingBox(center: start, latitudeSpan: 4, longitudeSpan: 8),
+            directory: demoData ? MockRouteDirectory() : directory,
+            interval: demoData ? 5 : 20
+        )
+    }
+}
+
+struct SettingsView: View {
+    @AppStorage("units") private var units = UnitSystem.aviation
+    @AppStorage("demoData") private var demoData = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Display") {
+                    Picker("Units", selection: $units) {
+                        Text("Aviation").tag(UnitSystem.aviation)
+                        Text("Metric").tag(UnitSystem.metric)
+                        Text("Imperial").tag(UnitSystem.imperial)
+                    }
+                }
+                Section {
+                    Toggle("Demo traffic", isOn: $demoData)
+                } header: {
+                    Text("Data")
+                } footer: {
+                    Text("Shows simulated aircraft without using the free feeds' daily limits.")
+                }
+                Section("Sources") {
+                    Link("adsb.lol (ODbL)", destination: URL(string: "https://adsb.lol")!)
+                    Link("The OpenSky Network", destination: URL(string: "https://opensky-network.org")!)
+                    Link("adsbdb (routes and airlines)", destination: URL(string: "https://www.adsbdb.com")!)
+                }
+                Section("Development") {
+                    NavigationLink("Component gallery") { ComponentGallery() }
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("Settings")
+        }
+    }
+}

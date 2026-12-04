@@ -4,3 +4,6 @@ DerivedData/
 .build/
 *.xcuserstate
 .env
+*.xcodeproj/
+App/Info.plist
+App/Paperplane.entitlements
