@@ -48,7 +48,7 @@ public struct GlanceFlight: Codable, Hashable, Sendable, Identifiable {
 /// The app writes upcoming flights here for its widgets to read.
 public enum GlanceStore {
     public static let appGroup = "group.com.douggreenak.paperplane"
-    private static let key = "glanceFlights"
+    fileprivate static let key = "glanceFlights"
 
     public static func save(_ flights: [GlanceFlight], to defaults: UserDefaults? = UserDefaults(suiteName: appGroup)) {
         defaults?.set(try? JSONEncoder().encode(flights), forKey: key)
@@ -57,5 +57,21 @@ public enum GlanceStore {
     public static func load(from defaults: UserDefaults? = UserDefaults(suiteName: appGroup)) -> [GlanceFlight] {
         guard let data = defaults?.data(forKey: key) else { return [] }
         return (try? JSONDecoder().decode([GlanceFlight].self, from: data)) ?? []
+    }
+}
+
+/// The form flights take when the phone sends them to the watch.
+extension GlanceStore {
+    public static func message(_ flights: [GlanceFlight]) -> [String: Any] {
+        [key: (try? JSONEncoder().encode(flights)) ?? Data()]
+    }
+
+    /// Nil when the message isn't one of ours.
+    public static func data(in message: [String: Any]) -> Data? {
+        message[key] as? Data
+    }
+
+    public static func flights(from data: Data) -> [GlanceFlight]? {
+        try? JSONDecoder().decode([GlanceFlight].self, from: data)
     }
 }

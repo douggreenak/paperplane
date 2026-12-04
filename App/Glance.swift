@@ -41,6 +41,7 @@ struct GlanceSync: ViewModifier {
         let flights = flights
         #if os(iOS)
             GlanceStore.save(flights.filter { $0.arrival > .now })
+            WatchLink.shared.send(flights.filter { $0.arrival > .now })
             WidgetCenter.shared.reloadAllTimelines()
             await updateActivities(flights)
         #endif

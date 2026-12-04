@@ -42,6 +42,14 @@ struct GlanceTests {
         #expect(GlanceStore.load(from: defaults) == flights)
     }
 
+    @Test func watchMessagesRoundTrip() throws {
+        let flights = [flight(departing: 5)]
+        let data = try #require(GlanceStore.data(in: GlanceStore.message(flights)))
+        #expect(GlanceStore.flights(from: data) == flights)
+        #expect(GlanceStore.data(in: ["other": 1]) == nil)
+        #expect(GlanceStore.flights(from: Data("junk".utf8)) == nil)
+    }
+
     @Test func plansOnlyFutureEnabledReminders() {
         var preferences = ReminderPreferences()
         let one = flight(departing: 200_000)
