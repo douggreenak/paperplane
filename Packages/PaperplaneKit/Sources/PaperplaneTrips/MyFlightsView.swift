@@ -12,8 +12,12 @@ public struct MyFlightsView: View {
     @State private var showsTrips = false
     private let services: FlightServices
     private let units: UnitSystem
+    @Binding private var newFlight: String?
+    @State private var prefill = ""
 
-    public init(services: FlightServices, units: UnitSystem = .aviation) {
+    /// Setting `newFlight` opens the add form with that flight number.
+    public init(services: FlightServices, units: UnitSystem = .aviation, newFlight: Binding<String?> = .constant(nil)) {
+        _newFlight = newFlight
         self.services = services
         self.units = units
     }
@@ -41,7 +45,16 @@ public struct MyFlightsView: View {
                 }
             }
             .sheet(isPresented: $isAdding) {
-                FlightEditor(services: services)
+                FlightEditor(services: services, number: prefill)
+            }
+            .onChange(of: newFlight, initial: true) {
+                guard let number = newFlight else { return }
+                prefill = number
+                isAdding = true
+                newFlight = nil
+            }
+            .onChange(of: isAdding) {
+                if !isAdding { prefill = "" }
             }
             .sheet(isPresented: $showsTrips) {
                 TripsView()

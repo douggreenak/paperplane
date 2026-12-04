@@ -49,6 +49,7 @@ struct FlightDetailView: View {
                         NavigationLink(value: airport) { AirportRow(airport: airport) }
                     }
                 }
+                GlanceSection(flight: flight, now: now)
                 Section("Notes") {
                     NotesEditor(id: id, notes: item.record.notes)
                 }

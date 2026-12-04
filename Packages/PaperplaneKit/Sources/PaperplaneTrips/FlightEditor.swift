@@ -19,10 +19,12 @@ struct FlightEditor: View {
     private var notes = ""
     private var saved: () -> Void = {}
 
-    init(services: FlightServices, flight: Flight? = nil, tripID: UUID? = nil) {
+    init(services: FlightServices, flight: Flight? = nil, tripID: UUID? = nil, number: String = "") {
         self.services = services
         isNew = flight == nil
-        _draft = State(initialValue: flight.map(FlightDraft.init(editing:)) ?? FlightDraft())
+        var initial = flight.map(FlightDraft.init(editing:)) ?? FlightDraft()
+        if flight == nil { initial.number = number }
+        _draft = State(initialValue: initial)
         _tripID = State(initialValue: tripID)
     }
 

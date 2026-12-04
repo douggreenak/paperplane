@@ -9,9 +9,10 @@ A single app that replaces **Flighty** and **Flightradar24**: a beautiful person
 
 ## Status
 
-Foundation (phase 0), most of the live map (phase 1) most of My Flights (phase 2), airport pages (phase 3), parts of Map Pro (phase 4), import and export (phase 7)
-and insights (phase 8). Flight times are entered by
-hand, because no schedule source has been chosen. See [docs/ROADMAP.md](docs/ROADMAP.md), the [issues](../../issues) and the GitHub Roadmap project.
+Foundation (phase 0), most of the live map (phase 1) and My Flights (phase 2), airport pages (phase 3), parts of Map
+Pro (phase 4), widgets, Live Activities, reminders and Shortcuts (phase 6), import and export (phase 7), insights
+(phase 8) and a Mac menu bar item (phase 9). Flight times are entered by hand, because no schedule source has been
+chosen. See [docs/ROADMAP.md](docs/ROADMAP.md), the [issues](../../issues) and the GitHub Roadmap project.
 
 ## Build
 
@@ -25,6 +26,10 @@ xcodebuild test -project Paperplane.xcodeproj -scheme PaperplaneUITests -destina
 
 The UI tests have not passed yet: on the first development machine the test runner hung before connecting on both the
 iOS 26.5 and 27.0 simulators, so CI does not run them.
+
+Widgets and Live Activities are iOS only. With no server, reminders and Live Activities use the entered times and only
+change while the app is open. Running on a real device needs a development team that can register the app group
+`group.com.douggreenak.paperplane`.
 
 The modules `PaperplaneCore`, `PaperplaneUI`, `PaperplaneMap`, `PaperplaneTrips` and `PaperplaneAirports` are targets of one local package,
 `Packages/PaperplaneKit`. Settings has a demo traffic switch for working without the live feeds.

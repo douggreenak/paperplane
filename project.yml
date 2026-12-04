@@ -23,6 +23,8 @@ targets:
         product: PaperplaneTrips
       - package: PaperplaneKit
         product: PaperplaneAirports
+      - target: PaperplaneWidgets
+        destinationFilters: [iOS]
     info:
       path: App/Info.plist
       properties:
@@ -31,6 +33,10 @@ targets:
         CFBundleVersion: "1"
         LSApplicationCategoryType: public.app-category.travel
         UILaunchScreen: {}
+        NSSupportsLiveActivities: true
+        CFBundleURLTypes:
+          - CFBundleURLName: com.douggreenak.paperplane
+            CFBundleURLSchemes: [paperplane]
         NSLocationWhenInUseUsageDescription: Paperplane uses your location to list aircraft near you.
         NSLocationUsageDescription: Paperplane uses your location to list aircraft near you.
         NSCameraUsageDescription: Paperplane uses the camera to scan boarding passes.
@@ -56,6 +62,33 @@ targets:
         SWIFT_VERSION: "6.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "-"
+        # The app group, needed to share flights with widgets, only applies to iOS.
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphone*]": App/PaperplaneIOS.entitlements
+  PaperplaneWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [Widgets]
+    dependencies:
+      - package: PaperplaneKit
+        product: PaperplaneCore
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Paperplane
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Widgets/Widgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.douggreenak.paperplane]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.douggreenak.paperplane.widgets
+        SWIFT_VERSION: "6.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_IDENTITY: "-"
   PaperplaneUITests:
     type: bundle.ui-testing

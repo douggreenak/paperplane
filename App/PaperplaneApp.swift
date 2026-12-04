@@ -8,26 +8,44 @@ import SwiftUI
 
 @main
 struct PaperplaneApp: App {
-    private let container: ModelContainer
-    private let liveProvider: any FlightDataProvider = MergedProvider([ReadsbProvider.adsbLol(), OpenSkyProvider()])
-    private let directory: any RouteDirectory = ADSBDBDirectory()
-    private let airportInfo: any AirportInfoSource = PublicAirportInfo()
-
-    init() {
+    /// Shared with App Intents, which can run without a window.
+    static let sharedContainer: ModelContainer = {
         do {
-            container = try FlightStore.makeContainer()
+            return try FlightStore.makeContainer()
         } catch {
             // Don't delete the user's data to recover; run without persistence instead.
             assertionFailure("Could not open the flight store: \(error)")
-            container = try! FlightStore.makeContainer(inMemory: true)
+            return try! FlightStore.makeContainer(inMemory: true)
         }
-    }
+    }()
+
+    private let liveProvider: any FlightDataProvider = MergedProvider([ReadsbProvider.adsbLol(), OpenSkyProvider()])
+    private let directory: any RouteDirectory = ADSBDBDirectory()
+    private let airportInfo: any AirportInfoSource = PublicAirportInfo()
+    @AppStorage("menuBar") private var showsMenuBar = true
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: "main") {
             RootView(liveProvider: liveProvider, directory: directory, airportInfo: airportInfo)
+                .modifier(GlanceSync())
         }
-        .modelContainer(container)
+        .modelContainer(Self.sharedContainer)
+        .commands {
+            CommandMenu("Go") {
+                ForEach(Array(AppTab.allCases.enumerated()), id: \.element) { index, tab in
+                    Button(tab.title) { AppRouter.shared.tab = tab }
+                        .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
+                }
+                Divider()
+                Button("Add Flight…") { AppRouter.shared.addFlight(number: "") }
+                    .keyboardShortcut("n", modifiers: [.command, .shift])
+            }
+        }
+        #if os(macOS)
+            MenuBarExtra("Paperplane", systemImage: "airplane", isInserted: $showsMenuBar) {
+                MenuBarContent().modelContainer(Self.sharedContainer)
+            }
+        #endif
     }
 }
 
@@ -39,28 +57,33 @@ struct RootView: View {
     @AppStorage("demoData") private var demoData = false
 
     var body: some View {
-        TabView {
-            Tab("Map", systemImage: "map") {
+        @Bindable var router = AppRouter.shared
+        TabView(selection: $router.tab) {
+            Tab("Map", systemImage: "map", value: AppTab.map) {
                 LiveMapView(model: makeMapModel(), location: makeLocation(), units: units)
                     // Rebuild the map when the data source changes.
                     .id(demoData)
             }
-            Tab("My Flights", systemImage: "airplane.departure") {
-                MyFlightsView(services: makeFlightServices(), units: units)
+            Tab("My Flights", systemImage: "airplane.departure", value: AppTab.flights) {
+                MyFlightsView(services: makeFlightServices(), units: units, newFlight: $router.pendingFlight)
                     .id(demoData)
             }
-            Tab("Passport", systemImage: "globe") {
+            Tab("Passport", systemImage: "globe", value: AppTab.passport) {
                 PassportView(units: units)
             }
-            Tab("Airports", systemImage: "building.2") {
+            Tab("Airports", systemImage: "building.2", value: AppTab.airports) {
                 AirportsView(services: makeAirportServices(), units: units)
                     .id(demoData)
             }
-            Tab("Settings", systemImage: "gearshape") {
+            Tab("Settings", systemImage: "gearshape", value: AppTab.settings) {
                 SettingsView()
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+        // Widgets and Live Activities link here.
+        .onOpenURL { url in
+            if url.scheme == "paperplane" { router.tab = .flights }
+        }
     }
 
     /// Ted Stevens Anchorage International.
@@ -99,10 +122,17 @@ struct RootView: View {
 struct SettingsView: View {
     @AppStorage("units") private var units = UnitSystem.aviation
     @AppStorage("demoData") private var demoData = false
+    @AppStorage("menuBar") private var showsMenuBar = true
 
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    NavigationLink("Reminders") { ReminderSettings() }
+                    #if os(macOS)
+                        Toggle("Show next flight in the menu bar", isOn: $showsMenuBar)
+                    #endif
+                }
                 Section("Display") {
                     Picker("Units", selection: $units) {
                         Text("Aviation").tag(UnitSystem.aviation)
