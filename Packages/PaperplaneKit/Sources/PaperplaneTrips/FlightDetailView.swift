@@ -42,6 +42,7 @@ struct FlightDetailView: View {
                 } else if flight.isInboundTrackable(at: now) {
                     InboundSection(flight: flight, tracker: services.tracker, units: units)
                 }
+                ConnectionSection(flightID: id)
                 timelineSection(flight, now: now)
                 detailsSection(flight)
                 Section("Airports") {
