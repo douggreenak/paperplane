@@ -16,9 +16,16 @@ struct GlanceSync: ViewModifier {
     @AppStorage("reminders") private var preferences = ""
     @AppStorage("mutedFlights") private var muted = ""
     @AppStorage("notificationsAllowed") private var allowed = false
+    @AppStorage("units") private var units = UnitSystem.aviation
 
     func body(content: Content) -> some View {
         content.task(id: key) { await sync() }
+            #if os(iOS)
+                .onChange(of: units, initial: true) {
+                    NearbyPlace.saveUnits(units)
+                    WidgetCenter.shared.reloadTimelines(ofKind: "Nearby")
+                }
+            #endif
             #if os(macOS)
                 .task(id: flights) { await keepDockBadge() }
             #endif

@@ -21,12 +21,6 @@ enum FlightFormat {
     }
 
     static func distance(_ meters: Double, units: UnitSystem) -> String {
-        let (value, name) =
-            switch units {
-            case .aviation: (meters / UnitConversion.metersPerNauticalMile, "nm")
-            case .metric: (meters / 1000, "km")
-            case .imperial: (meters / 1609.344, "mi")
-            }
-        return "\(Int(value.rounded()).formatted()) \(name)"
+        units.distance(meters: meters)
     }
 }

@@ -21,6 +21,14 @@ public enum UnitSystem: String, Codable, CaseIterable, Sendable {
         }
     }
 
+    public func distance(meters: Double) -> String {
+        switch self {
+        case .aviation: "\(whole(meters / UnitConversion.metersPerNauticalMile)) nm"
+        case .metric: "\(whole(meters / 1000)) km"
+        case .imperial: "\(whole(meters / 1609.344)) mi"
+        }
+    }
+
     public func speed(metersPerSecond v: Double) -> String {
         switch self {
         case .aviation: "\(whole(v / UnitConversion.metersPerSecondPerKnot)) kt"

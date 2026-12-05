@@ -57,8 +57,11 @@ public final class UserLocation {
                 }
                 if let location = update.location {
                     isDenied = false
-                    coordinate = Coordinate(
+                    let here = Coordinate(
                         latitude: location.coordinate.latitude, longitude: location.coordinate.longitude)
+                    coordinate = here
+                    // The nearby widget looks around here when it can't get a position of its own.
+                    NearbyPlace.save(here)
                     return
                 }
             }
@@ -132,12 +135,7 @@ struct NearbyView: View {
     }
 
     private func detail(_ item: NearbyAircraft) -> String {
-        let distance =
-            switch units {
-            case .aviation: "\(Int((item.distance / UnitConversion.metersPerNauticalMile).rounded())) nm"
-            case .metric: "\(Int((item.distance / 1000).rounded())) km"
-            case .imperial: "\(Int((item.distance / 1609.344).rounded())) mi"
-            }
+        let distance = units.distance(meters: item.distance)
         let direction = SkyPosition.compass(item.bearing)
         let altitude = item.state.altitude.map { " · " + units.altitude(meters: $0) } ?? ""
         // Only meaningful from where the user is standing.

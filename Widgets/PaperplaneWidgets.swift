@@ -9,6 +9,7 @@ struct PaperplaneWidgetBundle: WidgetBundle {
         NextFlightWidget()
         UpcomingFlightsWidget()
         RouteMapWidget()
+        NearbyWidget()
         FlightLiveActivity()
     }
 }

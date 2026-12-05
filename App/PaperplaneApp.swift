@@ -95,7 +95,8 @@ struct RootView: View {
         .tabViewStyle(.sidebarAdaptable)
         // Widgets and Live Activities link here.
         .onOpenURL { url in
-            if url.scheme == "paperplane" { router.tab = .flights }
+            // paperplane://map or paperplane://flights, from widgets.
+            if url.scheme == "paperplane" { router.tab = url.host() == "map" ? .map : .flights }
         }
     }
 

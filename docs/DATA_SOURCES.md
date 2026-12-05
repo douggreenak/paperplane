@@ -18,6 +18,8 @@ Verify each provider's current terms, rate limits and pricing before depending o
 - OpenSky anonymous access has 400 credits a day; a small bounding box costs 1, a worldwide query 4
 - Airplanes.live answered HTTP 403 and asks clients to email contact@airplanes.live first. The provider exists but is not enabled
 - adsb.lol queries are capped at a 250 nautical mile radius, so wide views are only partly covered by it
+- The nearby aircraft widget asks adsb.lol about every 30 minutes, roughly 48 of the 500 daily requests;
+  iOS decides the actual timing
 
 Polling both feeds every 20 seconds uses up a day's allowance in roughly 2 to 3 hours of open map.
 
