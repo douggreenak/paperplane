@@ -244,3 +244,15 @@ struct WatchByTailTests {
         #expect(model.newEmergencies().isEmpty)
     }
 }
+
+@MainActor
+struct RouteSearchModelTests {
+    @Test func looksUpOnlyUpToTheLimit() async throws {
+        let model = LiveMapModel(provider: MockProvider(count: 60), region: .world, directory: MockRouteDirectory())
+        let search = try #require(RouteSearch("ANC-SEA"))
+        let results = try await model.flights(on: search)
+        #expect(!results.found.isEmpty && results.found.count <= RouteSearch.lookupLimit)
+        let other = try await model.flights(on: try #require(RouteSearch("SEA-ANC")))
+        #expect(other.found.isEmpty)
+    }
+}

@@ -32,6 +32,10 @@ Polling both feeds every 20 seconds uses up a day's allowance in roughly 2 to 3 
 
 Selecting an aircraft costs about 4 OpenSky credits.
 
+Searching by route (`ANC-SEA`) fetches the traffic between the two airports and looks up the usual route of up to 30
+airline callsigns on the way. On 2026-12-04 a live ANC–SEA search found nothing, and several of the usual routes that
+adsbdb returned did not fit where the aircraft were, so treat an empty result as unknown.
+
 ## Bundled airport table
 
 `Packages/PaperplaneKit/Sources/PaperplaneCore/Resources/airports.tsv` holds airports with an IATA code, built by

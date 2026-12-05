@@ -12,6 +12,7 @@ struct SearchView: View {
     @State private var airports: [Airport] = []
     @State private var failure: String?
     @State private var isSearching = false
+    @State private var onRoute: (title: String, found: [AircraftState], unchecked: Int)?
     @AppStorage("recentSearches") private var recentStorage = ""
 
     private var recents: [String] { recentStorage.split(separator: "\n").map(String.init) }
@@ -22,8 +23,10 @@ struct SearchView: View {
                 if text.isEmpty {
                     Section("Recent") {
                         if recents.isEmpty {
-                            Text("Search by callsign, flight number, registration, type, airline code or airport.")
-                                .foregroundStyle(.secondary)
+                            Text(
+                                "Search by callsign, flight number, registration, type, airline code, airport or route."
+                            )
+                            .foregroundStyle(.secondary)
                         }
                         ForEach(recents, id: \.self) { recent in
                             Button(recent) {
@@ -60,6 +63,21 @@ struct SearchView: View {
                         }
                     }
                 }
+                if let onRoute {
+                    Section {
+                        ForEach(onRoute.found) { state in result(state, detail: "Airborne") }
+                        if onRoute.found.isEmpty {
+                            Text("None found in the air right now.").foregroundStyle(.secondary)
+                        }
+                    } header: {
+                        Text("Flying \(onRoute.title)")
+                    } footer: {
+                        Text(
+                            "Going by each callsign's usual route, which can be out of date."
+                                + (onRoute.unchecked > 0 ? " \(onRoute.unchecked) other aircraft weren't checked." : "")
+                        )
+                    }
+                }
                 if isSearching {
                     ProgressView()
                 } else if let failure {
@@ -69,11 +87,12 @@ struct SearchView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .searchable(text: $text, prompt: "Flight, registration, airport")
+            .searchable(text: $text, prompt: "Flight, route, registration, airport")
             .autocorrectionDisabled()
             .onSubmit(of: .search) { Task { await submit() } }
             .onChange(of: text) {
                 worldwide = nil
+                onRoute = nil
                 airlines = []
                 // Airports are on the device, so they can be suggested while typing.
                 airports = AirportDatabase.bundled.search(text, limit: 5)
@@ -94,18 +113,22 @@ struct SearchView: View {
         if !states.isEmpty {
             Section(title) {
                 ForEach(states.prefix(30)) { state in
-                    Button {
-                        remember(text)
-                        model.focus(on: state)
-                        dismiss()
-                    } label: {
-                        AircraftRow(state: state, detail: state.onGround ? "Ground" : "Airborne")
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("searchResult")
+                    result(state, detail: state.onGround ? "Ground" : "Airborne")
                 }
             }
         }
+    }
+
+    private func result(_ state: AircraftState, detail: String) -> some View {
+        Button {
+            remember(text)
+            model.focus(on: state)
+            dismiss()
+        } label: {
+            AircraftRow(state: state, detail: detail)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("searchResult")
     }
 
     /// Worldwide lookups spend the request budget, so they only run when the user submits.
@@ -115,6 +138,18 @@ struct SearchView: View {
         remember(query)
         isSearching = true
         defer { isSearching = false }
+        if let search = RouteSearch(query) {
+            do {
+                let results = try await model.flights(on: search)
+                guard query == text else { return }
+                onRoute = (search.title, results.found, results.unchecked)
+                failure = nil
+            } catch {
+                guard query == text else { return }
+                failure = LiveMapModel.describe(error)
+            }
+            return
+        }
         async let foundAirlines = model.airlines(matching: query)
         var found: [AircraftState] = []
         var problem: String?

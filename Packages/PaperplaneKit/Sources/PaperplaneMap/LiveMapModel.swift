@@ -248,6 +248,23 @@ public final class LiveMapModel {
         return []
     }
 
+    /// Aircraft whose usual route is the one searched for. `unchecked` counts likely aircraft left unexamined to
+    /// spare the lookup service.
+    public func flights(on search: RouteSearch) async throws -> (found: [AircraftState], unchecked: Int) {
+        guard let directory else { return ([], 0) }
+        let snapshot = try await provider.snapshot(in: search.region)
+        let candidates = search.candidates(in: snapshot.aircraft)
+        var found: [AircraftState] = []
+        for state in candidates.prefix(RouteSearch.lookupLimit) {
+            try Task.checkCancellation()
+            guard let callsign = state.callsign, let route = try await directory.route(callsign: callsign),
+                search.matches(route)
+            else { continue }
+            found.append(state)
+        }
+        return (found, max(0, candidates.count - RouteSearch.lookupLimit))
+    }
+
     /// Airlines for a two or three character code.
     public func airlines(matching text: String) async -> [Airline] {
         let code = SearchTerm(text).text
