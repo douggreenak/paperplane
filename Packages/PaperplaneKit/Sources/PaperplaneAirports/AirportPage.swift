@@ -32,7 +32,7 @@ public struct AirportPage: View {
     public var body: some View {
         Form {
             overview
-            if WeatherFormat.hasFAAStatus(airport) { statusSection }
+            if airport.hasFAAStatus { statusSection }
             weatherSection
             forecastSection
             trafficSection
@@ -54,7 +54,7 @@ public struct AirportPage: View {
         async let metar = fetch { try await icao.asyncMap { try await services.info.metar(icao: $0) } }
         async let taf = fetch { try await icao.asyncMap { try await services.info.taf(icao: $0) } }
         async let notices = fetch {
-            WeatherFormat.hasFAAStatus(airport) ? try await services.info.notices(iata: airport.code) : []
+            airport.hasFAAStatus ? try await services.info.notices(iata: airport.code) : []
         }
         let results = await (metar, taf, notices)
         guard !Task.isCancelled else { return }

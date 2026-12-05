@@ -24,8 +24,8 @@ struct AirportScreenTests {
 
     @Test func faaCoverageIsUSOnly() throws {
         let database = AirportDatabase.bundled
-        #expect(WeatherFormat.hasFAAStatus(try #require(database.airport(code: "ANC"))))
-        #expect(WeatherFormat.hasFAAStatus(try #require(database.airport(code: "SEA"))))
-        #expect(!WeatherFormat.hasFAAStatus(try #require(database.airport(code: "LHR"))))
+        #expect((try #require(database.airport(code: "ANC"))).hasFAAStatus)
+        #expect((try #require(database.airport(code: "SEA"))).hasFAAStatus)
+        #expect(!(try #require(database.airport(code: "LHR"))).hasFAAStatus)
     }
 }

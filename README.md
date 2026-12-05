@@ -34,7 +34,8 @@ iOS 26.5 and 27.0 simulators, so CI does not run them.
 Widgets, Live Activities and the Apple Watch app go with the iPhone version only. The watch app and its complications
 show upcoming flights sent by the iPhone; that delivery hasn't been confirmed yet, because the simulator never
 registers the watch app as installed. The nearby aircraft widget looks around the device's location when widgets may use
-it, or else where the Nearby list last found you. With no server, reminders and Live Activities use the entered times and only
+it, or else where the Nearby list last found you. Alerts for
+watched aircraft and saved airports are checked only while the app is open. With no server, reminders and Live Activities use the entered times and only
 change while the app is open. Running on a real device needs a development team that can register the app group
 `group.com.douggreenak.paperplane`.
 

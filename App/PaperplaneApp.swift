@@ -98,6 +98,11 @@ struct RootView: View {
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+        .modifier(
+            AlertMonitor(
+                provider: makeAirportServices().traffic, info: makeAirportServices().info,
+                interval: demoData ? 10 : 300)
+        )
         // Widgets and Live Activities link here.
         .onOpenURL { url in
             // paperplane://map or paperplane://flights, from widgets.
@@ -149,6 +154,7 @@ struct SettingsView: View {
     @AppStorage("units") private var units = UnitSystem.aviation
     @AppStorage("demoData") private var demoData = false
     @AppStorage("menuBar") private var showsMenuBar = true
+    @AppStorage("alertsEnabled") private var alerts = false
 
     var body: some View {
         NavigationStack {
@@ -158,6 +164,17 @@ struct SettingsView: View {
                     #if os(macOS)
                         Toggle("Show next flight in the menu bar", isOn: $showsMenuBar)
                     #endif
+                }
+                Section {
+                    Toggle("Watched aircraft and airport alerts", isOn: $alerts)
+                        .task(id: alerts) {
+                            if alerts { _ = await ReminderScheduler.requestPermission() }
+                        }
+                } footer: {
+                    Text(
+                        "Take-off, landing and passing overhead for up to five watched aircraft, and new FAA problems "
+                            + "at up to five saved airports. Checked every five minutes, only while Paperplane is open."
+                    )
                 }
                 Section("Display") {
                     Picker("Units", selection: $units) {

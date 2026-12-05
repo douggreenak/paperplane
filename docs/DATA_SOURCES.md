@@ -20,6 +20,8 @@ Verify each provider's current terms, rate limits and pricing before depending o
 - adsb.lol queries are capped at a 250 nautical mile radius, so wide views are only partly covered by it
 - The nearby aircraft widget asks adsb.lol about every 30 minutes, roughly 48 of the 500 daily requests;
   iOS decides the actual timing
+- Watched aircraft alerts, when switched on, look up at most five aircraft every five minutes while the app is open:
+  up to 60 lookups an hour, each of which may ask both feeds
 
 Polling both feeds every 20 seconds uses up a day's allowance in roughly 2 to 3 hours of open map.
 

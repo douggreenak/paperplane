@@ -22,12 +22,16 @@ public struct AirportServices: Sendable {
 }
 
 /// Airport codes the user has starred, kept as a comma separated string in user defaults.
-struct SavedAirports {
-    static let key = "savedAirports"
+public struct SavedAirports {
+    public static let key = "savedAirports"
 
     var storage: String
 
-    var codes: [String] { storage.split(separator: ",").map(String.init) }
+    public init(storage: String) {
+        self.storage = storage
+    }
+
+    public var codes: [String] { storage.split(separator: ",").map(String.init) }
 
     func contains(_ code: String) -> Bool { codes.contains(code) }
 
@@ -59,11 +63,5 @@ enum WeatherFormat {
         return layers.map { layer in
             [layer.cover, layer.base.map { units.altitude(meters: $0) }].compactMap { $0 }.joined(separator: " ")
         }.joined(separator: ", ")
-    }
-
-    /// The FAA publishes status only for airports it manages: the US and its territories.
-    static func hasFAAStatus(_ airport: Airport) -> Bool {
-        guard airport.iata != nil, let icao = airport.icao else { return false }
-        return ["K", "PA", "PH", "PG", "TJ", "TI"].contains { icao.hasPrefix($0) }
     }
 }
