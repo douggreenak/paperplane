@@ -40,6 +40,9 @@ watched aircraft and saved airports are checked only while the app is open. With
 change while the app is open. Running on a real device needs a development team that can register the app group
 `group.com.douggreenak.paperplane`.
 
+Shortcuts and Siri can say what your next flight is doing, list upcoming flights, check one of them, and log a new
+flight without opening the app (an arrival time left out is estimated from the distance).
+
 The modules `PaperplaneCore`, `PaperplaneUI`, `PaperplaneMap`, `PaperplaneTrips` and `PaperplaneAirports` are targets of one local package,
 `Packages/PaperplaneKit`. Settings has a demo traffic switch for working without the live feeds.
 
