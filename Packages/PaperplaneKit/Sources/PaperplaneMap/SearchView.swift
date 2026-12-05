@@ -40,6 +40,14 @@ struct SearchView: View {
                 if let worldwide {
                     aircraftSection("Worldwide", worldwide)
                 }
+                if let tail = FAARegistry.nNumber(text) {
+                    // Parked aircraft send nothing, but the registry still knows them.
+                    Section("Registry") {
+                        NavigationLink("Look up \(tail)") {
+                            RegistrationPage(registration: tail).onAppear { remember(tail) }
+                        }
+                    }
+                }
                 if !airlines.isEmpty {
                     Section("Airlines") {
                         ForEach(airlines) { profile in

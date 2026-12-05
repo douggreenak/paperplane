@@ -55,6 +55,14 @@ picked.
 
 `runways.tsv` beside the airport table comes from the OurAirports runway file.
 
+## Aircraft registry
+
+US tail numbers are looked up on the FAA's public aircraft inquiry page (registry.faa.gov) when someone views that
+aircraft: serial number, manufacturer, model, year built, type, engines, status and owner's name. The owner's address is
+on the page and is not read. The site's robots.txt on 2026-12-04 did not exclude this path. It is a web page, not an
+API, so a redesign will break it. Limited to 200 lookups a day, cached for a day. The FAA's bulk download answered 503
+to an automated request. No registry for other countries, no ICAO 8643 type table and no ownership history are read.
+
 ## Bundled airline table
 
 `Resources/airlines.tsv` holds airlines with an ICAO code from Wikidata (CC0), built by `scripts/build_airlines.py`.

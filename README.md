@@ -55,6 +55,9 @@ The map can also show gliders and paragliders from the Open Glider Network, ship
 and roughly where the crewed space stations are. Helicopters, balloons, drones and ground vehicles come with the
 ordinary traffic and have their own icons and filters.
 
+For US registered aircraft, their details and a search for the tail number show the FAA's record: serial number, year
+built, model and registered owner.
+
 On iPad and Mac the map's options menu can open the map in a window of its own, for example to fill a second screen.
 
 The modules `PaperplaneCore`, `PaperplaneUI`, `PaperplaneMap`, `PaperplaneTrips` and `PaperplaneAirports` are targets of one local package,

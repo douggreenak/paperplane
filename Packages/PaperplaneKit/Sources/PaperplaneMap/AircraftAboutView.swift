@@ -42,6 +42,9 @@ struct AircraftAboutView: View {
                         Text("This aircraft isn't in the registry.").foregroundStyle(.secondary)
                     }
                 }
+                if let tail = record?.registration ?? state.aircraft.registration {
+                    RegistrySection(registration: tail).id(tail)
+                }
                 watchSection
                 if let airline {
                     // The airline is inferred from the callsign.

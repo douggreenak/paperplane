@@ -234,6 +234,7 @@ struct SettingsView: View {
                         "Ships: Fintraffic digitraffic.fi (CC BY 4.0)",
                         destination: URL(string: "https://www.digitraffic.fi")!)
                     Link("Space station orbits: CelesTrak", destination: URL(string: "https://celestrak.org")!)
+                    Link("US aircraft registry: FAA", destination: URL(string: "https://registry.faa.gov")!)
                     Link(
                         "US airspace: FAA open data", destination: URL(string: "https://adds-faa.opendata.arcgis.com")!)
                     Link("OpenFlights time zones (ODbL)", destination: URL(string: "https://openflights.org/data")!)
