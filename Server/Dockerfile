@@ -14,7 +14,7 @@ FROM ubuntu:noble
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl tzdata libcurl4t64 libxml2 \
     && rm -rf /var/lib/apt/lists/* \
-    && useradd --system --uid 10001 paperplane \
+    && useradd --no-create-home --uid 10001 paperplane \
     && install -d -o paperplane /data
 COPY --from=build /out /app
 USER paperplane

@@ -50,8 +50,12 @@ public struct OSMAirportLayout: AirportLayoutSource {
     private let client: HTTPClient
     private let cache: LayoutCache
 
-    public init(client: HTTPClient? = nil, cacheDirectory: URL = .cachesDirectory.appending(path: "AirportLayouts")) {
-        cache = LayoutCache(directory: cacheDirectory)
+    public init(client: HTTPClient? = nil, cacheDirectory: URL? = nil) {
+        // Spelled the long way, which Linux also has.
+        let caches =
+            FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        cache = LayoutCache(directory: cacheDirectory ?? caches.appending(path: "AirportLayouts"))
         // A shared volunteer server: few requests, kept for a day.
         self.client =
             client
