@@ -37,6 +37,10 @@ public final class LiveMapModel {
     public private(set) var clouds: [ImageryCell] = []
     public private(set) var lightning: [ImageryCell] = []
     public private(set) var layerWarning: String?
+    /// Gliders, ships and space stations, when switched on.
+    public private(set) var others: [OtherContact] = []
+    public private(set) var otherWarning: String?
+    private let otherTraffic: (any OtherTrafficSource)?
 
     /// What has been seen this session.
     public private(set) var recorder = TrafficRecorder()
@@ -71,12 +75,14 @@ public final class LiveMapModel {
         region: BoundingBox,
         directory: (any RouteDirectory)? = nil,
         layers: (any MapLayerSource)? = nil,
+        otherTraffic: (any OtherTrafficSource)? = nil,
         interval: TimeInterval = 20,
         expiry: TimeInterval = 90
     ) {
         self.provider = provider
         self.directory = directory
         layerSource = layers
+        self.otherTraffic = otherTraffic
         viewport = region
         self.region = region.scaled(by: Self.padding)
         self.interval = interval
@@ -295,6 +301,36 @@ public final class LiveMapModel {
             let y = Int($0.coordinate.latitude / max(region.latitudeSpan, 0.001) * Double(divisions))
             return taken.insert("\(x) \(y)").inserted
         }
+    }
+
+    /// Fetches the wanted kinds of other traffic. A kind that fails leaves the rest alone.
+    public func loadOtherTraffic(_ wanted: Set<OtherTrafficKind>) async {
+        guard let source = otherTraffic else { return }
+        var found: [OtherContact] = []
+        var problem: String?
+        let area = region
+        for kind in OtherTrafficKind.allCases where wanted.contains(kind) {
+            if kind == .ships && !area.hasShipCoverage {
+                problem = problem ?? "No ship data here: Baltic and Finnish waters only"
+                continue
+            }
+            do {
+                found += try await source.contacts(kind, in: area)
+            } catch is CancellationError {
+                return
+            } catch {
+                let name =
+                    switch kind {
+                    case .gliders: "Glider"
+                    case .ships: "Ship"
+                    case .satellites: "Space station"
+                    }
+                problem = problem ?? "\(name) data is unavailable"
+            }
+        }
+        guard !Task.isCancelled else { return }
+        others = found
+        otherWarning = problem
     }
 
     // MARK: - Search

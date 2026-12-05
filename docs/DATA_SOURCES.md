@@ -66,6 +66,14 @@ been chosen. An airline page's list of aircraft in the air asks the feeds for al
 tapped, and counts callsigns, so it is not a fleet list. There is no on-time data for airlines; the only punctuality
 shown is for the user's own flights.
 
+## Other traffic
+
+| Source | Used for | Notes |
+|---|---|---|
+| Open Glider Network APRS (`aprs.glidernet.org:14580`) | Gliders, paragliders, balloons and others with FLARM or OGN trackers | Read-only login, volunteer run. Radius capped at 500 km, closed after a minute unused. Beacons flagged stealth or no-tracking are dropped, as are repeated ADS-B ones. No registrations are shown. ODbL |
+| meri.digitraffic.fi AIS | Ships | Fintraffic, CC BY 4.0. Baltic and Finnish waters only. No free worldwide ship feed was found |
+| celestrak.org station orbits | International Space Station and Tiangong | Fetched at most every 6 hours. Two body motion with J2 drift, not SGP4. On 2026-12-04 it was about 15 km from wheretheiss.at for the ISS with orbits 16 hours old |
+
 ## Map layers and your own receiver
 
 - Airport weather categories, wind, temperature and SIGMETs: aviationweather.gov (free, US government). SIGMETs are

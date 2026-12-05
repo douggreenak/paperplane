@@ -51,6 +51,10 @@ The map has weather layers (NOAA radar for the United States, satellite clouds w
 and the Pacific, SIGMETs and airport weather) and FAA airspace, control boundaries and airways. Radar, clouds and
 lightning are drawn as coarse squares, because the system map can't lay a picture over the ground.
 
+The map can also show gliders and paragliders from the Open Glider Network, ships in the Baltic and Finnish waters,
+and roughly where the crewed space stations are. Helicopters, balloons, drones and ground vehicles come with the
+ordinary traffic and have their own icons and filters.
+
 On iPad and Mac the map's options menu can open the map in a window of its own, for example to fill a second screen.
 
 The modules `PaperplaneCore`, `PaperplaneUI`, `PaperplaneMap`, `PaperplaneTrips` and `PaperplaneAirports` are targets of one local package,

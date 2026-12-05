@@ -68,6 +68,9 @@ public struct LiveMapView: View {
     @AppStorage("layerRadar") private var showsRadar = false
     @AppStorage("layerClouds") private var showsClouds = false
     @AppStorage("layerLightning") private var showsLightning = false
+    @AppStorage("layerGliders") private var showsGliders = false
+    @AppStorage("layerShips") private var showsShips = false
+    @AppStorage("layerSatellites") private var showsSatellites = false
     private let units: UnitSystem
 
     private enum Sheet: String, Identifiable {
@@ -102,7 +105,9 @@ public struct LiveMapView: View {
                     .buttonStyle(.plain)
                     .foregroundStyle(Palette.disrupted)
                 }
-                if let warning = model.warning ?? (layers.isEmpty ? nil : model.layerWarning) {
+                if let warning = model.warning ?? (layers.isEmpty ? nil : model.layerWarning)
+                    ?? (otherKinds.isEmpty ? nil : model.otherWarning)
+                {
                     GlassPill(warning, systemImage: "exclamationmark.triangle")
                 }
             }
@@ -169,6 +174,16 @@ public struct LiveMapView: View {
                 delay = .seconds(layers.radar || layers.lightning ? 300 : 600)
             }
         }
+        .task(id: OtherKey(region: model.region, kinds: otherKinds, active: isActive)) {
+            guard isActive else { return }
+            var delay = Duration.milliseconds(700)
+            while (try? await Task.sleep(for: delay)) != nil {
+                await model.loadOtherTraffic(otherKinds)
+                guard !otherKinds.isEmpty else { return }
+                // These move, so they are refreshed far more often than the layers.
+                delay = .seconds(10)
+            }
+        }
         .onChange(of: shows3D) { tilt() }
         .task { if shows3D { tilt() } }
     }
@@ -180,6 +195,14 @@ public struct LiveMapView: View {
             weather: showsWeather, hazards: showsHazards, airspace: showsAirspace, boundaries: showsBoundaries,
             airways: showsAirways, radar: showsRadar, clouds: showsClouds,
             lightning: showsLightning)
+    }
+
+    private var otherKinds: Set<OtherTrafficKind> {
+        var kinds: Set<OtherTrafficKind> = []
+        if showsGliders { kinds.insert(.gliders) }
+        if showsShips { kinds.insert(.ships) }
+        if showsSatellites { kinds.insert(.satellites) }
+        return kinds
     }
 
     private var controls: some View {
@@ -216,8 +239,13 @@ public struct LiveMapView: View {
                         Toggle("Control boundaries", isOn: $showsBoundaries)
                         Toggle("Airways", isOn: $showsAirways)
                     }
+                    Section("Other traffic") {
+                        Toggle("Gliders (FLARM)", isOn: $showsGliders)
+                        Toggle("Ships (Baltic)", isOn: $showsShips)
+                        Toggle("Space stations", isOn: $showsSatellites)
+                    }
                     Section {
-                        if !layers.isEmpty {
+                        if !layers.isEmpty || !otherKinds.isEmpty {
                             Button("In this area", systemImage: "list.bullet") { sheet = .area }
                         }
                     }
@@ -303,6 +331,9 @@ public struct LiveMapView: View {
                 airspace: showsAirspace ? model.airspace : [],
                 hazards: showsHazards ? model.visibleHazards : [],
                 stations: showsWeather ? model.stations : [], mapHeading: mapHeading, units: units
+            ) { sheet = .area }
+            OtherTrafficContent(
+                contacts: model.others.filter { otherKinds.contains($0.kind) }, units: units
             ) { sheet = .area }
             if let trail = model.selectedTrail, trail.points.count >= 2 {
                 MapPolyline(coordinates: trail.points.map { CLLocationCoordinate2D($0.coordinate) })
@@ -418,6 +449,12 @@ public struct LiveMapView: View {
     private struct LayerKey: Equatable {
         var region: BoundingBox
         var layers: MapLayers
+        var active: Bool
+    }
+
+    private struct OtherKey: Equatable {
+        var region: BoundingBox
+        var kinds: Set<OtherTrafficKind>
         var active: Bool
     }
 

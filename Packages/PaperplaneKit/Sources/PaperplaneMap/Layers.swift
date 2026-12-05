@@ -156,6 +156,80 @@ struct LayerContent: MapContent {
     }
 }
 
+/// Gliders, ships and space stations.
+struct OtherTrafficContent: MapContent {
+    let contacts: [OtherContact]
+    let units: UnitSystem
+    let showDetails: () -> Void
+
+    /// Markers drawn at once. All of them are in the list.
+    private static let limit = 300
+
+    var body: some MapContent {
+        ForEach(contacts.prefix(Self.limit)) { contact in
+            Annotation("", coordinate: CLLocationCoordinate2D(contact.coordinate)) {
+                Button(action: showDetails) {
+                    Image(systemName: contact.kind.symbol)
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(5)
+                        .background(contact.kind.color, in: .circle)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(contact.name), \(contact.measurements(units: units))")
+            }
+            .annotationTitles(.hidden)
+        }
+    }
+}
+
+extension OtherTrafficKind {
+    var symbol: String {
+        switch self {
+        // No glider symbol exists; a paper plane is the nearest shape without an engine.
+        case .gliders: "paperplane.fill"
+        case .ships: "ferry.fill"
+        case .satellites: "antenna.radiowaves.left.and.right"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .gliders: .teal
+        case .ships: .indigo
+        case .satellites: .pink
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .gliders: "Gliders"
+        case .ships: "Ships"
+        case .satellites: "Space stations"
+        }
+    }
+
+    var credit: String {
+        switch self {
+        case .gliders: "Open Glider Network. Pilots who ask not to be tracked are left out."
+        case .ships: "Fintraffic / digitraffic.fi, CC BY 4.0. Positions up to ten minutes old."
+        case .satellites: "Estimated from CelesTrak orbits, so positions are approximate."
+        }
+    }
+}
+
+extension OtherContact {
+    func measurements(units: UnitSystem) -> String {
+        [
+            altitude.map {
+                kind == .satellites ? "\(Int($0 / 1000)) km up" : units.altitude(meters: $0)
+            },
+            speed.map { units.speed(metersPerSecond: $0) },
+        ]
+        .compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
 extension FlightCategory? {
     /// The colours pilots' weather maps conventionally use.
     var color: Color {
@@ -220,6 +294,27 @@ struct AreaInfoView: View {
                             Text(
                                 "Clouds: NOAA satellite infrared, darker where colder. Very cold ground can look like cloud."
                             )
+                        }
+                    }
+                }
+                ForEach(OtherTrafficKind.allCases, id: \.self) { kind in
+                    let found = model.others.filter { $0.kind == kind }
+                    if !found.isEmpty {
+                        Section {
+                            ForEach(found.prefix(100)) { contact in
+                                Button {
+                                    model.selection = nil
+                                    model.move(to: contact.coordinate, latitudeSpan: kind == .satellites ? 30 : 0.3)
+                                    dismiss()
+                                } label: {
+                                    row(contact.name, contact.measurements(units: units))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        } header: {
+                            Text(kind.title)
+                        } footer: {
+                            Text(kind.credit)
                         }
                     }
                 }

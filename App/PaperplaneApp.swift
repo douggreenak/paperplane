@@ -170,6 +170,7 @@ struct RootView: View {
             region: BoundingBox(center: start, latitudeSpan: 4, longitudeSpan: 8),
             directory: demoData ? MockRouteDirectory() : directory,
             layers: demoData ? MockMapLayers(center: start) : mapLayers,
+            otherTraffic: demoData ? MockOtherTraffic(center: start) : PublicOtherTraffic.shared,
             interval: demoData ? 5 : 20
         )
     }
@@ -228,6 +229,11 @@ struct SettingsView: View {
                     Link("Weather: aviationweather.gov", destination: URL(string: "https://aviationweather.gov")!)
                     Link("US airport status: FAA", destination: URL(string: "https://nasstatus.faa.gov")!)
                     Link("Radar and satellite pictures: NOAA", destination: URL(string: "https://www.weather.gov")!)
+                    Link("Gliders: Open Glider Network", destination: URL(string: "https://www.glidernet.org")!)
+                    Link(
+                        "Ships: Fintraffic digitraffic.fi (CC BY 4.0)",
+                        destination: URL(string: "https://www.digitraffic.fi")!)
+                    Link("Space station orbits: CelesTrak", destination: URL(string: "https://celestrak.org")!)
                     Link(
                         "US airspace: FAA open data", destination: URL(string: "https://adds-faa.opendata.arcgis.com")!)
                     Link("OpenFlights time zones (ODbL)", destination: URL(string: "https://openflights.org/data")!)
