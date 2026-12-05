@@ -29,7 +29,12 @@ struct PaperplaneApp: App {
         WindowGroup(id: "main") {
             RootView(publicFeeds: liveProvider, directory: directory, airportInfo: airportInfo, mapLayers: mapLayers)
                 .modifier(GlanceSync())
+                #if os(macOS)
+                    // Narrower than this and the flight columns don't fit beside the sidebar.
+                    .frame(minWidth: 1000, minHeight: 620)
+                #endif
         }
+        .defaultSize(width: 1200, height: 800)
         .modelContainer(Self.sharedContainer)
         .commands {
             CommandMenu("Go") {
@@ -43,8 +48,13 @@ struct PaperplaneApp: App {
             }
         }
         #if os(macOS)
-            MenuBarExtra("Paperplane", systemImage: "airplane", isInserted: $showsMenuBar) {
+            MenuBarExtra(isInserted: $showsMenuBar) {
                 MenuBarContent().modelContainer(Self.sharedContainer)
+            } label: {
+                // Without its own description VoiceOver reads the symbol's, which is "Airplane Mode".
+                if let symbol = NSImage(systemSymbolName: "airplane", accessibilityDescription: "Paperplane") {
+                    Image(nsImage: symbol)
+                }
             }
         #endif
     }

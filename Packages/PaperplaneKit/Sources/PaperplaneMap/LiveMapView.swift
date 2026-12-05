@@ -119,6 +119,9 @@ public struct LiveMapView: View {
             case .area: AreaInfoView(model: model, units: units)
             }
         }
+        #if os(macOS)
+            .navigationTitle("Map")
+        #endif
         .onAppear { isVisible = true }
         .onDisappear { isVisible = false }
         .onChange(of: model.cameraTarget) {
@@ -197,11 +200,21 @@ public struct LiveMapView: View {
                         .labelStyle(.iconOnly)
                         .frame(width: 24, height: 24)
                 }
-                .menuStyle(.button)
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .menuIndicator(.hidden)
-                .fixedSize()
+                #if os(macOS)
+                    // Mac menus ignore the glass button style, so the surface is drawn around them.
+                    .menuStyle(.button)
+                    .buttonStyle(.plain)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .padding(6)
+                    .glassSurface(in: .circle, interactive: true)
+                #else
+                    .menuStyle(.button)
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                #endif
             }
         }
         .padding(Spacing.medium)

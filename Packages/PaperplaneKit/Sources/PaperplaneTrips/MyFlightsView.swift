@@ -23,19 +23,27 @@ public struct MyFlightsView: View {
         self.units = units
     }
 
+    /// On the Mac ⌘N opens a new window, and the Go menu has Add Flight on ⇧⌘N.
+    private static var addShortcut: KeyboardShortcut? {
+        #if os(macOS)
+            nil
+        #else
+            KeyboardShortcut("n")
+        #endif
+    }
+
     public var body: some View {
         // Two columns where there's room; a single stack on a phone.
-        NavigationSplitView {
+        TwoColumns {
             TimelineView(.periodic(from: .now, by: 60)) { timeline in
                 list(at: timeline.date)
             }
             .navigationTitle("My Flights")
-            .navigationSplitViewColumnWidth(min: 300, ideal: 360)
             .modifier(ImportExportMenu(services: services))
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Add Flight", systemImage: "plus") { isAdding = true }
-                        .keyboardShortcut("n")
+                        .keyboardShortcut(Self.addShortcut)
                 }
                 ToolbarItem {
                     Button("Trips", systemImage: "suitcase") { showsTrips = true }
@@ -64,6 +72,7 @@ public struct MyFlightsView: View {
                             .id(selected)
                     } else {
                         ContentUnavailableView("Select a Flight", systemImage: "airplane")
+                            .navigationTitle("My Flights")
                     }
                 }
                 .navigationDestination(for: Airport.self) { airport in
@@ -103,15 +112,14 @@ public struct MyFlightsView: View {
         if !items.isEmpty {
             Section(title) {
                 ForEach(items) { item in
-                    NavigationLink(value: item.id) {
-                        FlightRow(item: item, now: now)
-                    }
-                    .swipeActions {
-                        Button("Delete", systemImage: "trash", role: .destructive) { delete(item.id) }
-                    }
-                    .contextMenu {
-                        Button("Delete", systemImage: "trash", role: .destructive) { delete(item.id) }
-                    }
+                    FlightRow(item: item, now: now)
+                        .selectionRow(item.id)
+                        .swipeActions {
+                            Button("Delete", systemImage: "trash", role: .destructive) { delete(item.id) }
+                        }
+                        .contextMenu {
+                            Button("Delete", systemImage: "trash", role: .destructive) { delete(item.id) }
+                        }
                 }
             }
         }

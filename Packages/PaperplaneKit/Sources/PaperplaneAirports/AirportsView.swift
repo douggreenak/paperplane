@@ -16,7 +16,7 @@ public struct AirportsView: View {
     }
 
     public var body: some View {
-        NavigationSplitView {
+        TwoColumns {
             List(selection: $selected) {
                 if text.isEmpty {
                     let airports = SavedAirports(storage: saved).codes.compactMap {
@@ -42,7 +42,6 @@ public struct AirportsView: View {
             .autocorrectionDisabled()
             .onChange(of: text) { results = services.airports.search(text) }
             .navigationTitle("Airports")
-            .navigationSplitViewColumnWidth(min: 300, ideal: 360)
         } detail: {
             NavigationStack {
                 if let selected {
@@ -50,6 +49,7 @@ public struct AirportsView: View {
                         .id(selected)
                 } else {
                     ContentUnavailableView("Select an Airport", systemImage: "building.2")
+                        .navigationTitle("Airports")
                 }
             }
         }
@@ -57,7 +57,8 @@ public struct AirportsView: View {
 
     private func rows(_ airports: [Airport]) -> some View {
         ForEach(airports, id: \.self) { airport in
-            NavigationLink(value: airport) { AirportRow(airport: airport) }
+            AirportRow(airport: airport)
+                .selectionRow(airport)
         }
     }
 }
