@@ -78,6 +78,14 @@ public final class LiveMapModel {
         self.expiry = expiry
     }
 
+    /// Seconds between redraws of the moving aircraft: about the time a jet takes to cross one point of screen, so
+    /// zoomed-out maps aren't redrawn for movement nobody can see. Following and replay stay smooth.
+    public var redrawInterval: TimeInterval {
+        guard !isFollowing, replayTime == nil else { return 1 }
+        let metersPerPoint = viewport.latitudeSpan * 111_000 / 800
+        return min(5, max(1, (metersPerPoint / 250).rounded(.down)))
+    }
+
     public var selected: AircraftState? {
         selection.flatMap { aircraft[$0] }
     }

@@ -70,8 +70,8 @@ public struct LiveMapView: View {
     }
 
     public var body: some View {
-        // Redraw once a second to advance aircraft between polls.
-        TimelineView(.periodic(from: .now, by: 1)) { timeline in
+        // Redraw regularly to advance aircraft between polls.
+        TimelineView(.periodic(from: .now, by: model.redrawInterval)) { timeline in
             map(at: timeline.date)
                 .onChange(of: timeline.date) { follow(at: timeline.date) }
         }

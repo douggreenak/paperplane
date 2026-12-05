@@ -50,6 +50,7 @@ The modules `PaperplaneCore`, `PaperplaneUI`, `PaperplaneMap`, `PaperplaneTrips`
 | [DATA_SOURCES](docs/DATA_SOURCES.md) | Where flight data comes from, limits and provider strategy |
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | App, backend and data design |
 | [PERSISTENCE](docs/PERSISTENCE.md) | SwiftData schema, migrations and the CloudKit decision |
+| [PERFORMANCE](docs/PERFORMANCE.md) | Measured CPU and memory use |
 
 ## Requirements
 

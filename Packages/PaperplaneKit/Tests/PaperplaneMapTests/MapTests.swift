@@ -55,6 +55,17 @@ struct ClusteringTests {
 struct LiveMapModelTests {
     let model = LiveMapModel(provider: MockProvider(count: 0), region: .world)
 
+    @Test func redrawsLessOftenWhenZoomedOut() {
+        #expect(model.redrawInterval == 5)
+        model.updateViewport(BoundingBox(south: 59, west: -154, north: 63, east: -146))
+        #expect(model.redrawInterval == 2)
+        model.updateViewport(BoundingBox(south: 61, west: -150.5, north: 61.5, east: -149.5))
+        #expect(model.redrawInterval == 1)
+        model.updateViewport(.world)
+        model.isFollowing = true
+        #expect(model.redrawInterval == 1)
+    }
+
     @Test func expiresStaleContactsButKeepsSelection() {
         model.apply(
             .success(
