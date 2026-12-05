@@ -52,6 +52,13 @@ struct FlightDetailView: View {
                         NavigationLink(value: airport) { AirportRow(airport: airport) }
                     }
                 }
+                if let profile = airline(of: flight) {
+                    Section("Airline") {
+                        NavigationLink(profile.airline.name) {
+                            FlightAirlinePage(profile: profile, services: services, units: units)
+                        }
+                    }
+                }
                 GlanceSection(flight: flight, now: now)
                 Section("Notes") {
                     NotesEditor(id: id, notes: item.record.notes)
@@ -78,6 +85,12 @@ struct FlightDetailView: View {
                 try? FlightStore(context: context).unfollow(id: id)
             }
         }
+    }
+
+    /// The flight's airline in the bundled table, going by what's recorded or by the flight number.
+    private func airline(of flight: Flight) -> AirlineProfile? {
+        if let airline = flight.airline { return AirlineDatabase.bundled.profile(for: airline) }
+        return SearchTerm(flight.number).iataFlight.flatMap { AirlineDatabase.bundled.profile(code: $0.airline) }
     }
 
     private func header(_ flight: Flight, now: Date) -> some View {

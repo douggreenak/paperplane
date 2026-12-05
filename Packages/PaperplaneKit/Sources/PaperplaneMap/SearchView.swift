@@ -8,7 +8,7 @@ struct SearchView: View {
 
     @State private var text = ""
     @State private var worldwide: [AircraftState]?
-    @State private var airlines: [Airline] = []
+    @State private var airlines: [AirlineProfile] = []
     @State private var airports: [Airport] = []
     @State private var failure: String?
     @State private var isSearching = false
@@ -24,7 +24,7 @@ struct SearchView: View {
                     Section("Recent") {
                         if recents.isEmpty {
                             Text(
-                                "Search by callsign, flight number, registration, type, airline code, airport or route."
+                                "Search by callsign, flight number, registration, type, airline, airport or route."
                             )
                             .foregroundStyle(.secondary)
                         }
@@ -42,12 +42,16 @@ struct SearchView: View {
                 }
                 if !airlines.isEmpty {
                     Section("Airlines") {
-                        ForEach(airlines, id: \.self) { airline in
-                            Button("Show only \(airline.name)") {
-                                model.filter.airline = airline.icao ?? ""
-                                dismiss()
+                        ForEach(airlines) { profile in
+                            NavigationLink {
+                                airlinePage(profile).onAppear { remember(profile.airline.name) }
+                            } label: {
+                                LabeledContent(profile.airline.name) {
+                                    Text(
+                                        [profile.airline.iata, profile.airline.icao].compactMap { $0 }
+                                            .joined(separator: " · "))
+                                }
                             }
-                            .disabled(airline.icao == nil)
                         }
                     }
                 }
@@ -87,14 +91,14 @@ struct SearchView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .searchable(text: $text, prompt: "Flight, route, registration, airport")
+            .searchable(text: $text, prompt: "Flight, route, registration, airline, airport")
             .autocorrectionDisabled()
             .onSubmit(of: .search) { Task { await submit() } }
             .onChange(of: text) {
                 worldwide = nil
                 onRoute = nil
-                airlines = []
-                // Airports are on the device, so they can be suggested while typing.
+                // Airlines and airports are on the device, so they can be suggested while typing.
+                airlines = AirlineDatabase.bundled.search(text, limit: 5)
                 airports = AirportDatabase.bundled.search(text, limit: 5)
                 failure = nil
             }
@@ -106,6 +110,31 @@ struct SearchView: View {
             }
         }
         .sheetSizing()
+    }
+
+    private func airlinePage(_ profile: AirlineProfile) -> some View {
+        AirlinePage(
+            profile: profile, provider: model.traffic,
+            onSelect: { state in
+                model.focus(on: state)
+                dismiss()
+            }
+        ) { airport in
+            Button("\(airport.code) · \(airport.name)") {
+                model.selection = nil
+                model.move(to: airport.coordinate, latitudeSpan: 0.5)
+                dismiss()
+            }
+        } extra: {
+            if let code = profile.airline.icao {
+                Section {
+                    Button("Show only this airline on the map") {
+                        model.filter.airline = code
+                        dismiss()
+                    }
+                }
+            }
+        }
     }
 
     @ViewBuilder
@@ -150,7 +179,10 @@ struct SearchView: View {
             }
             return
         }
-        async let foundAirlines = model.airlines(matching: query)
+        // The bundled table answers most airline searches; the directory is asked about codes it lacks.
+        let known = AirlineDatabase.bundled.search(query, limit: 5)
+        async let foundAirlines =
+            known.isEmpty ? model.airlines(matching: query).map { AirlineProfile(airline: $0) } : known
         var found: [AircraftState] = []
         var problem: String?
         do {

@@ -51,6 +51,9 @@ struct AircraftAboutView: View {
                         row("IATA", airline.iata)
                         row("Radio callsign", airline.radioCallsign)
                         row("Country", airline.country)
+                        if let profile = AirlineDatabase.bundled.profile(for: airline) {
+                            NavigationLink("Airline page") { airlinePage(profile) }
+                        }
                         if let code = airline.icao {
                             Button("Show only this airline") {
                                 model.filter.airline = code
@@ -73,6 +76,24 @@ struct AircraftAboutView: View {
             }
         }
         .sheetSizing()
+    }
+
+    private func airlinePage(_ profile: AirlineProfile) -> some View {
+        AirlinePage(
+            profile: profile, provider: model.traffic,
+            onSelect: { state in
+                model.focus(on: state)
+                dismiss()
+            }
+        ) { airport in
+            Button("\(airport.code) · \(airport.name)") {
+                model.selection = nil
+                model.move(to: airport.coordinate, latitudeSpan: 0.5)
+                dismiss()
+            }
+        } extra: {
+            EmptyView()
+        }
     }
 
     private var watchSection: some View {

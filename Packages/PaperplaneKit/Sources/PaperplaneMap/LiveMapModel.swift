@@ -227,6 +227,9 @@ public final class LiveMapModel {
 
     // MARK: - Search
 
+    /// The feeds the map polls.
+    var traffic: any FlightDataProvider { provider }
+
     /// Already-loaded aircraft whose identifiers contain the text. Costs no requests.
     public func loadedMatches(for text: String) -> [AircraftState] {
         let query = SearchTerm(text).text
@@ -249,6 +252,8 @@ public final class LiveMapModel {
                 .map { AircraftQuery.callsign($0 + flight.number) }
             queries.insert(contentsOf: callsigns, at: 0)
         }
+        // A flight written with the airline's name, such as "Alaska 65".
+        queries.insert(contentsOf: AirlineDatabase.bundled.callsigns(forFlight: text).map { .callsign($0) }, at: 0)
         for query in queries {
             let found = try await provider.search(query)
             if !found.isEmpty { return found }

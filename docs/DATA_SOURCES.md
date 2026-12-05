@@ -55,6 +55,17 @@ picked.
 
 `runways.tsv` beside the airport table comes from the OurAirports runway file.
 
+## Bundled airline table
+
+`Resources/airlines.tsv` holds airlines with an ICAO code from Wikidata (CC0), built by `scripts/build_airlines.py`.
+Airlines marked as dissolved are left out. On 2026-12-04: 1,610 airlines. Coverage and accuracy, especially of hubs,
+vary. The Wikidata query service was limiting requests to one a minute that day.
+
+Airline logos are not shown. They are trademarks and mostly not freely licensed, and no source with clear terms has
+been chosen. An airline page's list of aircraft in the air asks the feeds for all traffic (4 OpenSky credits) only when
+tapped, and counts callsigns, so it is not a fleet list. There is no on-time data for airlines; the only punctuality
+shown is for the user's own flights.
+
 ## Map layers and your own receiver
 
 - Airport weather categories, wind, temperature and SIGMETs: aviationweather.gov (free, US government). SIGMETs are

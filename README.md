@@ -44,6 +44,9 @@ Team works, and its builds expire after seven days.
 Shortcuts and Siri can say what your next flight is doing, list upcoming flights, check one of them, and log a new
 flight without opening the app (an arrival time left out is estimated from the distance).
 
+Search finds airlines by name or code, and flights written either way (`AS65` or `Alaska 65`). Airline pages show codes
+and hubs from Wikidata, the airline's aircraft in the air when asked, and your own record with it. There are no logos.
+
 On iPad and Mac the map's options menu can open the map in a window of its own, for example to fill a second screen.
 
 The modules `PaperplaneCore`, `PaperplaneUI`, `PaperplaneMap`, `PaperplaneTrips` and `PaperplaneAirports` are targets of one local package,

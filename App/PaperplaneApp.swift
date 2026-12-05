@@ -230,6 +230,13 @@ struct SettingsView: View {
                     Link(
                         "US airspace: FAA open data", destination: URL(string: "https://adds-faa.opendata.arcgis.com")!)
                     Link("OpenFlights time zones (ODbL)", destination: URL(string: "https://openflights.org/data")!)
+                    Link("Airlines: Wikidata (CC0)", destination: URL(string: "https://www.wikidata.org")!)
+                    Link(
+                        "Aircraft photos: Wikimedia Commons", destination: URL(string: "https://commons.wikimedia.org")!
+                    )
+                    Link(
+                        "Terminal maps: OpenStreetMap (ODbL)",
+                        destination: URL(string: "https://www.openstreetmap.org/copyright")!)
                 }
                 Section("Development") {
                     NavigationLink("Component gallery") { ComponentGallery() }
