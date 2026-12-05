@@ -39,3 +39,40 @@ public struct Metric: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+/// An airport code in a column that widens with the text size.
+public struct AirportCode: View {
+    @ScaledMetric(relativeTo: .headline) private var width: CGFloat = 48
+    private let code: String
+
+    public init(_ code: String) {
+        self.code = code
+    }
+
+    public var body: some View {
+        Text(code).font(.headline.monospaced()).lineLimit(1).frame(minWidth: width, alignment: .leading)
+    }
+}
+
+/// Metrics in equal columns, or one to a line at accessibility text sizes, where columns would cut the values off.
+public struct MetricGrid<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private let columns: Int
+    private let content: Content
+
+    public init(columns: Int, @ViewBuilder content: () -> Content) {
+        self.columns = columns
+        self.content = content()
+    }
+
+    public var body: some View {
+        LazyVGrid(
+            columns: Array(
+                repeating: GridItem(.flexible(), spacing: Spacing.medium, alignment: .topLeading),
+                count: typeSize.isAccessibilitySize ? 1 : columns),
+            alignment: .leading, spacing: Spacing.small
+        ) {
+            content
+        }
+    }
+}

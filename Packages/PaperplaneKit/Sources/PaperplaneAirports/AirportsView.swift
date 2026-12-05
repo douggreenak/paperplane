@@ -72,7 +72,7 @@ public struct AirportRow: View {
 
     public var body: some View {
         HStack {
-            Text(airport.code).font(.headline.monospaced()).frame(width: 48, alignment: .leading)
+            AirportCode(airport.code)
             VStack(alignment: .leading) {
                 Text(airport.name)
                 if let city = airport.city {

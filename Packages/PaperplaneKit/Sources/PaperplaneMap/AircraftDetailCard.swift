@@ -9,58 +9,72 @@ struct AircraftDetailCard: View {
     let units: UnitSystem
     @State private var showsGraph = false
     @State private var showsAbout = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         GlassCard {
             VStack(alignment: .leading, spacing: Spacing.medium) {
                 header
-                if let emergency = state.emergency {
-                    Label(emergency.title, systemImage: "exclamationmark.octagon.fill")
-                        .font(.callout.bold())
-                        .foregroundStyle(Palette.disrupted)
+                if typeSize.isAccessibilitySize {
+                    // Large text doesn't fit above the tab bar, and some of the map should stay in view.
+                    ScrollView { details }
+                        .frame(height: 270)
+                } else {
+                    details
                 }
-                if let route = model.route {
-                    routeRow(route)
-                }
-                Grid(horizontalSpacing: Spacing.medium, verticalSpacing: Spacing.small) {
-                    GridRow {
-                        Metric(
-                            "Altitude",
-                            value: state.onGround ? "Ground" : state.altitude.map { units.altitude(meters: $0) })
-                        Metric("Speed", value: state.groundSpeed.map { units.speed(metersPerSecond: $0) })
-                        Metric("Heading", value: state.track.map { "\(Int($0.rounded()) % 360)°" })
-                    }
-                    GridRow {
-                        Metric(
-                            "Vertical rate", value: state.verticalRate.map { units.verticalRate(metersPerSecond: $0) })
-                        Metric("Squawk", value: state.squawk)
-                        Metric("ICAO 24", value: state.id.value.uppercased())
-                    }
-                }
-                if showsGraph, let trail = model.selectedTrail {
-                    TrailGraph(trail: trail, units: units)
-                }
-                HStack {
-                    Toggle("Follow", systemImage: "location.north.line", isOn: $model.isFollowing)
-                    Toggle("Graph", systemImage: "chart.xyaxis.line", isOn: $showsGraph)
-                        .disabled((model.selectedTrail?.points.count ?? 0) < 2)
-                    Spacer()
-                    VStack(alignment: .trailing) {
-                        Text(state.source.rawValue)
-                        Text("Seen \(state.positionTime, style: .relative) ago")
-                    }
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                }
-                .toggleStyle(.button)
-                .buttonStyle(.glass)
-                .font(.caption)
             }
         }
         .frame(maxWidth: 440)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("aircraftCard")
         .sheet(isPresented: $showsAbout) { AircraftAboutView(model: model, state: state) }
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: Spacing.medium) {
+            if let emergency = state.emergency {
+                Label(emergency.title, systemImage: "exclamationmark.octagon.fill")
+                    .font(.callout.bold())
+                    .foregroundStyle(Palette.disrupted)
+            }
+            if let route = model.route {
+                routeRow(route)
+            }
+            MetricGrid(columns: 3) {
+                Metric(
+                    "Altitude",
+                    value: state.onGround ? "Ground" : state.altitude.map { units.altitude(meters: $0) })
+                Metric("Speed", value: state.groundSpeed.map { units.speed(metersPerSecond: $0) })
+                Metric("Heading", value: state.track.map { "\(Int($0.rounded()) % 360)°" })
+                Metric("Vertical rate", value: state.verticalRate.map { units.verticalRate(metersPerSecond: $0) })
+                Metric("Squawk", value: state.squawk)
+                Metric("ICAO 24", value: state.id.value.uppercased())
+            }
+            if showsGraph, let trail = model.selectedTrail {
+                TrailGraph(trail: trail, units: units)
+            }
+            stacking {
+                Toggle("Follow", systemImage: "location.north.line", isOn: $model.isFollowing)
+                Toggle("Graph", systemImage: "chart.xyaxis.line", isOn: $showsGraph)
+                    .disabled((model.selectedTrail?.points.count ?? 0) < 2)
+                if !typeSize.isAccessibilitySize { Spacer() }
+                VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing) {
+                    Text(state.source.rawValue)
+                    Text("Seen \(state.positionTime, style: .relative) ago")
+                }
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            }
+            .toggleStyle(.button)
+            .buttonStyle(.glass)
+            .font(.caption)
+        }
+    }
+
+    /// Side by side, or one above another at accessibility text sizes.
+    private var stacking: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.small)) : AnyLayout(HStackLayout())
     }
 
     private var header: some View {
@@ -86,11 +100,15 @@ struct AircraftDetailCard: View {
 
     private func routeRow(_ route: FlightRoute) -> some View {
         VStack(alignment: .leading, spacing: Spacing.xSmall) {
-            HStack {
-                Text(code(route.origin)).font(Typography.flightNumber)
-                Image(systemName: "arrow.right").foregroundStyle(.secondary)
-                Text(code(route.destination)).font(Typography.flightNumber)
-                Spacer()
+            stacking {
+                HStack {
+                    Text(code(route.origin)).font(Typography.flightNumber)
+                    Image(systemName: "arrow.right").foregroundStyle(.secondary)
+                    Text(code(route.destination)).font(Typography.flightNumber)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                if !typeSize.isAccessibilitySize { Spacer() }
                 if let number = route.flightNumber {
                     Text(number).font(Typography.value)
                 }

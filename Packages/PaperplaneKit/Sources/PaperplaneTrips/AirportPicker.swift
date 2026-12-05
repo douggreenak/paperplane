@@ -1,4 +1,5 @@
 import PaperplaneCore
+import PaperplaneUI
 import SwiftUI
 
 struct AirportPicker: View {
@@ -15,7 +16,7 @@ struct AirportPicker: View {
                 dismiss()
             } label: {
                 HStack {
-                    Text(airport.code).font(.headline.monospaced()).frame(width: 48, alignment: .leading)
+                    AirportCode(airport.code)
                     VStack(alignment: .leading) {
                         Text(airport.name)
                         if let city = airport.city {

@@ -86,23 +86,15 @@ public struct PassportView: View {
     }
 
     private func totals(_ stats: FlightStats) -> some View {
-        Grid(alignment: .leading, horizontalSpacing: Spacing.medium, verticalSpacing: Spacing.medium) {
-            GridRow {
-                Metric("Flights", value: stats.flights.count.formatted())
-                Metric("Distance", value: FlightFormat.distance(stats.distance, units: units))
-            }
-            GridRow {
-                Metric("Time in the air", value: FlightFormat.duration(stats.airTime))
-                Metric("Airports", value: stats.airports.count.formatted())
-            }
-            GridRow {
-                Metric("Countries", value: stats.countries.count.formatted())
-                Metric("CO₂ (rough)", value: "\(Int(stats.carbonKilograms.rounded()).formatted()) kg")
-            }
-            GridRow {
-                // Only flights with a tail number can be counted.
-                Metric("Aircraft", value: stats.aircraft > 0 ? stats.aircraft.formatted() : nil)
-            }
+        MetricGrid(columns: 2) {
+            Metric("Flights", value: stats.flights.count.formatted())
+            Metric("Distance", value: FlightFormat.distance(stats.distance, units: units))
+            Metric("Time in the air", value: FlightFormat.duration(stats.airTime))
+            Metric("Airports", value: stats.airports.count.formatted())
+            Metric("Countries", value: stats.countries.count.formatted())
+            Metric("CO₂ (rough)", value: "\(Int(stats.carbonKilograms.rounded()).formatted()) kg")
+            // Only flights with a tail number can be counted.
+            Metric("Aircraft", value: stats.aircraft > 0 ? stats.aircraft.formatted() : nil)
         }
     }
 

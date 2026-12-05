@@ -73,7 +73,7 @@ struct LiveFlightSection: View {
         VStack(alignment: .leading, spacing: Spacing.small) {
             ProgressView(value: progress.fraction)
                 .accessibilityLabel("Flight progress")
-            HStack {
+            MetricGrid(columns: 3) {
                 Metric("To go", value: FlightFormat.distance(progress.remaining, units: units))
                 Metric(
                     "Time left",
@@ -81,15 +81,11 @@ struct LiveFlightSection: View {
                 Metric(
                     "Rough arrival",
                     value: progress.estimatedArrival.map { FlightFormat.time($0, at: flight.destination.airport) })
-            }
-            HStack {
                 Metric(
                     "Altitude",
                     value: state.onGround ? "Ground" : state.altitude.map { units.altitude(meters: $0) })
                 Metric("Speed", value: state.groundSpeed.map { units.speed(metersPerSecond: $0) })
-            }
-            if let zone = flight.destination.airport.timeZone {
-                HStack {
+                if let zone = flight.destination.airport.timeZone {
                     Metric("Time at \(flight.destination.airport.code)", value: localTime(in: zone))
                 }
             }

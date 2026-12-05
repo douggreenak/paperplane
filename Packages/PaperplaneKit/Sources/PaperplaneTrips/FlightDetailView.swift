@@ -139,6 +139,7 @@ struct FlightDetailView: View {
                 HStack {
                     Image(systemName: event.isPast ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(event.isPast ? Palette.onTime : Palette.neutral)
+                        .accessibilityLabel(event.isPast ? "Done" : "Upcoming")
                     VStack(alignment: .leading) {
                         Text(title(event.kind))
                         Text(event.airport.name).font(.caption).foregroundStyle(.secondary)

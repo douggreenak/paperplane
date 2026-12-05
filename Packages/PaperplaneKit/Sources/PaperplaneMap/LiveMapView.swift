@@ -94,8 +94,10 @@ public struct LiveMapView: View {
             }
             .padding(.top, Spacing.small)
             .padding(.horizontal, 64)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
-        .overlay(alignment: .topTrailing) { controls }
+        // Capped like the system's own bars, or the buttons cover the map. A long press shows them large.
+        .overlay(alignment: .topTrailing) { controls.dynamicTypeSize(...DynamicTypeSize.xxxLarge) }
         .overlay(alignment: .bottom) {
             if model.replayTime != nil, let span = model.recorder.span {
                 ReplayBar(span: span, time: Binding(get: { model.replayTime }, set: { model.replayTime = $0 }))
@@ -104,7 +106,7 @@ public struct LiveMapView: View {
                 AircraftDetailCard(model: model, state: state, units: units)
                     .padding(Spacing.medium)
                     .onGeometryChange(for: CGFloat.self, of: \.size.height) { cardHeight = $0 }
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(reducesMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
         .animation(.snappy, value: model.selection)
@@ -126,7 +128,7 @@ public struct LiveMapView: View {
         .onDisappear { isVisible = false }
         .onChange(of: model.cameraTarget) {
             guard let target = model.cameraTarget else { return }
-            withAnimation { camera = .region(MKCoordinateRegion(target.region)) }
+            withAnimation(reducesMotion ? nil : .default) { camera = .region(MKCoordinateRegion(target.region)) }
         }
         // Panning by hand ends follow mode.
         .onChange(of: camera.positionedByUser) {
@@ -230,6 +232,9 @@ public struct LiveMapView: View {
         }
         .buttonStyle(.glass)
         .buttonBorderShape(.circle)
+        .accessibilityShowsLargeContentViewer {
+            Label(title, systemImage: symbol)
+        }
     }
 
     private func map(at date: Date) -> some View {
@@ -325,7 +330,7 @@ public struct LiveMapView: View {
     /// Switches the camera between a flat view and a tilted one over the same spot.
     private func tilt() {
         let center = CLLocationCoordinate2D(model.viewport.center)
-        withAnimation {
+        withAnimation(reducesMotion ? nil : .default) {
             if shows3D {
                 let height = model.viewport.latitudeSpan * 111_000
                 camera = .camera(
@@ -398,8 +403,20 @@ private struct AircraftMarker: View {
                 .rotationEffect(.degrees(heading.map { (state.track ?? 0) - $0 - mapHeading } ?? 0))
                 .frame(width: 44, height: 44)
                 .background {
+                    // Rings and the star say what the colours say, for those who can't tell the colours apart.
                     if state.emergency != nil {
                         Circle().stroke(Palette.disrupted, lineWidth: 3).padding(6)
+                    } else if isSelected {
+                        Circle().stroke(.white, lineWidth: 2).shadow(color: .black.opacity(0.6), radius: 1).padding(6)
+                    }
+                }
+                .overlay(alignment: .topTrailing) {
+                    if isWatched {
+                        Image(systemName: "star.fill")
+                            .font(.system(size: 10))
+                            .foregroundStyle(Palette.watched)
+                            .shadow(color: .white, radius: 1)
+                            .padding(6)
                     }
                 }
                 .contentShape(.rect)
@@ -407,6 +424,7 @@ private struct AircraftMarker: View {
         .buttonStyle(.plain)
         .accessibilityLabel(state.callsign ?? state.id.value)
         .accessibilityValue(spokenValue)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("aircraftMarker")
     }
 
