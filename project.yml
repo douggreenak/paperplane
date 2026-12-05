@@ -68,8 +68,11 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY: "-"
-        # The app group, needed to share flights with widgets, only applies to iOS.
-        "CODE_SIGN_ENTITLEMENTS[sdk=iphone*]": App/PaperplaneIOS.entitlements
+        # The app group, needed to share flights with widgets, only applies to iOS. It has to be the
+        # unconditional setting: Xcode registers the App ID's capabilities from that one, so as an
+        # iOS-only override device builds get a provisioning profile without the group.
+        CODE_SIGN_ENTITLEMENTS: App/PaperplaneIOS.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": App/Paperplane.entitlements
   PaperplaneWidgets:
     type: app-extension
     platform: iOS

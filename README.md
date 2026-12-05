@@ -38,7 +38,8 @@ it, or else where the Nearby list last found you. Aircraft photos
 come from Wikimedia Commons and terminal maps from OpenStreetMap. Alerts for
 watched aircraft and saved airports are checked only while the app is open. With no server, reminders and Live Activities use the entered times and only
 change while the app is open. Running on a real device needs a development team that can register the app group
-`group.com.douggreenak.paperplane`.
+`group.com.douggreenak.paperplane`: choose it for each target under Signing & Capabilities in Xcode. A free Personal
+Team works, and its builds expire after seven days.
 
 Shortcuts and Siri can say what your next flight is doing, list upcoming flights, check one of them, and log a new
 flight without opening the app (an arrival time left out is estimated from the distance).
