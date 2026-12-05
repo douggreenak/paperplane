@@ -7,17 +7,20 @@ public struct AirportServices: Sendable {
     public var traffic: any FlightDataProvider
     public var airports: AirportDatabase
     public var runways: RunwayDatabase
+    public var layout: any AirportLayoutSource
 
     public init(
         info: any AirportInfoSource,
         traffic: any FlightDataProvider,
         airports: AirportDatabase = .bundled,
-        runways: RunwayDatabase = .bundled
+        runways: RunwayDatabase = .bundled,
+        layout: any AirportLayoutSource = OSMAirportLayout.shared
     ) {
         self.info = info
         self.traffic = traffic
         self.airports = airports
         self.runways = runways
+        self.layout = layout
     }
 }
 

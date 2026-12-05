@@ -125,7 +125,8 @@ struct RootView: View {
 
     private func makeAirportServices() -> AirportServices {
         demoData
-            ? AirportServices(info: MockAirportInfo(), traffic: MockProvider(center: Self.start))
+            ? AirportServices(
+                info: MockAirportInfo(), traffic: MockProvider(center: Self.start), layout: MockAirportLayout())
             : AirportServices(info: airportInfo, traffic: liveProvider)
     }
 

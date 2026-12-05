@@ -199,6 +199,22 @@ struct FlightDetailView: View {
                         LabeledContent(rows[index].0, value: value)
                     }
                 }
+                gateLink(flight.origin)
+                gateLink(flight.destination)
+            }
+        }
+        if let tail = flight.registration {
+            AircraftPhotoSection(registration: tail).id(tail)
+        }
+    }
+
+    @ViewBuilder
+    private func gateLink(_ end: FlightEndpoint) -> some View {
+        if let gate = end.gate {
+            NavigationLink {
+                AirportLayoutView(airport: end.airport, source: services.airportPages.layout, highlight: gate)
+            } label: {
+                Label("Find gate \(gate) at \(end.airport.code)", systemImage: "map")
             }
         }
     }

@@ -96,6 +96,11 @@ public struct AirportPage: View {
             .frame(height: 200)
             .clipShape(.rect(cornerRadius: CornerRadius.control))
             .id(airport)
+            NavigationLink {
+                AirportLayoutView(airport: airport, source: services.layout)
+            } label: {
+                Label("Terminals and gates", systemImage: "map")
+            }
         }
     }
 

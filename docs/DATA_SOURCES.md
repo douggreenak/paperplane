@@ -95,7 +95,7 @@ Free sources are weak here. Options to evaluate: AeroDataBox, AviationStack, Fli
 - Aircraft registry: FAA releasable database, other national registries
 - Aircraft type data: ICAO doc 8643
 - Weather: aviationweather.gov (METAR, TAF), NOAA radar tiles
-- Photos: needs a licensed or open source, never scraped
+- Photos: Wikimedia Commons only, see below
 
 ## Strategy
 
@@ -106,3 +106,23 @@ All data access goes through a `FlightDataProvider` protocol so sources can be s
 - Flightradar24's receiver network, MLAT and satellite coverage cannot be replicated
 - Flighty's licensed schedule feeds and tuned prediction models cannot be replicated on day one
 - Features that depend on these will ship in a degraded form and be flagged in the UI
+
+## Aircraft photos
+
+Photos come from Wikimedia Commons, which only hosts freely licensed media. The app searches for the registration, keeps
+files whose title or categories name it, shows the author and license under the picture and links to the file's page.
+Only the registration is sent. Coverage is good for airliners and patchy for small aircraft; nothing is shown when there
+is no match. Planespotters and airport-data photos aren't used: their images aren't openly licensed.
+
+## Terminal and gate maps
+
+| Source | Verdict |
+|---|---|
+| OpenStreetMap (ODbL) via Overpass | Used. Terminal outlines and gate numbers, with attribution on the map |
+| Apple Maps indoor maps | Appear on some airports in MapKit, with no gate data an app can read |
+| Airport authority and airline maps | Copyrighted, with no reuse license |
+| Commercial indoor map vendors | Paid licenses |
+
+Coverage depends on OpenStreetMap volunteers: some airports have every gate, others none. Only what lies within 5 km of
+the airport's reference point is fetched, so the far ends of very large airports can be missed. Overpass is a shared
+volunteer server, so layouts are saved for 30 days and requests are limited to 100 a day.

@@ -1,4 +1,5 @@
 import PaperplaneCore
+import PaperplaneUI
 import SwiftUI
 
 /// Registry and airline details for one aircraft.
@@ -22,6 +23,9 @@ struct AircraftAboutView: View {
     var body: some View {
         NavigationStack {
             Form {
+                if let tail = record?.registration ?? state.aircraft.registration {
+                    AircraftPhotoSection(registration: tail).id(tail)
+                }
                 Section("Aircraft") {
                     row("Registration", record?.registration ?? state.aircraft.registration)
                     row("Manufacturer", record?.manufacturer)
