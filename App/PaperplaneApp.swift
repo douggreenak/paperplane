@@ -5,6 +5,7 @@ import PaperplaneTrips
 import PaperplaneUI
 import SwiftData
 import SwiftUI
+import UserNotifications
 
 @main
 struct PaperplaneApp: App {
@@ -24,6 +25,10 @@ struct PaperplaneApp: App {
     private let airportInfo: any AirportInfoSource = PublicAirportInfo()
     private let mapLayers: any MapLayerSource = PublicMapLayers()
     @AppStorage("menuBar") private var showsMenuBar = true
+
+    init() {
+        UNUserNotificationCenter.current().delegate = NotificationPresenter.shared
+    }
 
     var body: some Scene {
         WindowGroup(id: "main") {
