@@ -31,7 +31,7 @@ struct PaperplaneApp: App {
     }
 
     var body: some Scene {
-        WindowGroup(id: "main") {
+        WindowGroup(id: LiveMapView.mainWindowID) {
             RootView(publicFeeds: liveProvider, directory: directory, airportInfo: airportInfo, mapLayers: mapLayers)
                 .modifier(GlanceSync())
                 #if os(macOS)
@@ -52,6 +52,15 @@ struct PaperplaneApp: App {
                     .keyboardShortcut("n", modifiers: [.command, .shift])
             }
         }
+        WindowGroup("Map", id: LiveMapView.windowID) {
+            RootView(
+                publicFeeds: liveProvider, directory: directory, airportInfo: airportInfo, mapLayers: mapLayers,
+                showsOnlyMap: true)
+        }
+        .defaultSize(width: 1200, height: 800)
+        .modelContainer(Self.sharedContainer)
+        // Links from widgets belong in the main window.
+        .handlesExternalEvents(matching: [])
         #if os(macOS)
             MenuBarExtra(isInserted: $showsMenuBar) {
                 MenuBarContent().modelContainer(Self.sharedContainer)
@@ -70,17 +79,30 @@ struct RootView: View {
     let directory: any RouteDirectory
     let airportInfo: any AirportInfoSource
     let mapLayers: any MapLayerSource
+    var showsOnlyMap = false
     @AppStorage("receiver") private var receiver = ""
     @AppStorage("units") private var units = UnitSystem.aviation
     @AppStorage("demoData") private var demoData = false
 
     var body: some View {
+        if showsOnlyMap {
+            map
+        } else {
+            tabs
+        }
+    }
+
+    private var map: some View {
+        LiveMapView(model: makeMapModel(), location: makeLocation(), units: units, isOwnWindow: showsOnlyMap)
+            // Rebuild the map when the data source changes.
+            .id("\(demoData) \(receiver)")
+    }
+
+    private var tabs: some View {
         @Bindable var router = AppRouter.shared
-        TabView(selection: $router.tab) {
+        return TabView(selection: $router.tab) {
             Tab("Map", systemImage: "map", value: AppTab.map) {
-                LiveMapView(model: makeMapModel(), location: makeLocation(), units: units)
-                    // Rebuild the map when the data source changes.
-                    .id("\(demoData) \(receiver)")
+                map
             }
             Tab("My Flights", systemImage: "airplane.departure", value: AppTab.flights) {
                 MyFlightsView(services: makeFlightServices(), units: units, newFlight: $router.pendingFlight)
@@ -103,6 +125,8 @@ struct RootView: View {
                 provider: makeAirportServices().traffic, info: makeAirportServices().info,
                 interval: demoData ? 10 : 300)
         )
+        // Without this a link opens another window even when this one is already there.
+        .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
         // Widgets and Live Activities link here.
         .onOpenURL { url in
             // paperplane://map or paperplane://flights, from widgets.

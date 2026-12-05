@@ -1,5 +1,6 @@
 #if os(macOS)
     import PaperplaneCore
+    import PaperplaneMap
     import PaperplaneTrips
     import SwiftData
     import SwiftUI
@@ -30,7 +31,7 @@
 
         private func show(_ tab: AppTab) {
             AppRouter.shared.tab = tab
-            openWindow(id: "main")
+            openWindow(id: LiveMapView.mainWindowID)
             NSApplication.shared.activate()
         }
     }

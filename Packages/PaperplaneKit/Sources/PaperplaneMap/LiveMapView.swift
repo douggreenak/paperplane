@@ -33,11 +33,19 @@ public enum FollowView: String, CaseIterable, Sendable {
 }
 
 public struct LiveMapView: View {
+    /// The app declares a window with this identifier that shows only the map.
+    public static let windowID = "map"
+    /// The identifier of the app's full window.
+    public static let mainWindowID = "main"
+    private let isOwnWindow: Bool
+
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
     @State private var model: LiveMapModel
     @State private var location: UserLocation
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    @Environment(\.supportsMultipleWindows) private var supportsWindows
+    @Environment(\.openWindow) private var openWindow
     @State private var camera: MapCameraPosition
     @State private var isVisible = false
     @State private var sheet: Sheet?
@@ -62,7 +70,8 @@ public struct LiveMapView: View {
         var id: String { rawValue }
     }
 
-    public init(model: LiveMapModel, location: UserLocation, units: UnitSystem = .aviation) {
+    public init(model: LiveMapModel, location: UserLocation, units: UnitSystem = .aviation, isOwnWindow: Bool = false) {
+        self.isOwnWindow = isOwnWindow
         _model = State(initialValue: model)
         _location = State(initialValue: location)
         _camera = State(initialValue: .region(MKCoordinateRegion(model.viewport)))
@@ -192,6 +201,17 @@ public struct LiveMapView: View {
                         Toggle("Airspace (US)", isOn: $showsAirspace)
                         if !layers.isEmpty {
                             Button("In this area", systemImage: "list.bullet") { sheet = .area }
+                        }
+                    }
+                    if isOwnWindow {
+                        // The system may bring back only this window, so there has to be a way to the rest.
+                        Button("Open all of Paperplane", systemImage: "macwindow") {
+                            openWindow(id: Self.mainWindowID)
+                        }
+                    } else if supportsWindows {
+                        // A window of its own can be moved to a second screen and filled.
+                        Button("Open map in new window", systemImage: "macwindow.badge.plus") {
+                            openWindow(id: Self.windowID)
                         }
                     }
                     Button("Emergencies", systemImage: "exclamationmark.octagon") { sheet = .emergencies }
@@ -422,6 +442,9 @@ private struct AircraftMarker: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        #if os(iOS)
+            .hoverEffect(.highlight)
+        #endif
         .accessibilityLabel(state.callsign ?? state.id.value)
         .accessibilityValue(spokenValue)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
