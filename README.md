@@ -26,6 +26,8 @@ swift test --package-path Packages/PaperplaneKit
 xcodebuild test -project Paperplane.xcodeproj -scheme PaperplaneUITests -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 ```
 
+The app icon is original artwork drawn by `swift scripts/make_icon.swift`.
+
 The UI tests have not passed yet: on the first development machine the test runner hung before connecting on both the
 iOS 26.5 and 27.0 simulators, so CI does not run them.
 
