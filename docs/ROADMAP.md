@@ -21,10 +21,10 @@ Each phase is a GitHub milestone. Phases are ordered by dependency, not by calen
 - Name: **Paperplane**
 - Data: free feeds first (OpenSky, adsb.lol, Airplanes.live), provider abstraction for paid sources later
 - Ship target: personal use only. Never a paid app, and no App Store publishing or distribution
-- Backend: self-hosted, designed in Phase 5. Phases 1 to 4 work on-device with no server
+- Backend: self-hosted and optional ([ADR 1](adr/0001-backend.md)). The app works on-device with no server
 - Android: later, only if time allows
 
 ## Open questions
 
 - Schedule and delay data source (free sources give live position only, not gates or delay causes)
-- Where the server will run (home server, VPS, container platform)
+- Where the server will run (home server, VPS). A container is provided; see [Server](../Server/README.md)

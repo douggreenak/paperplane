@@ -40,6 +40,7 @@ public struct LiveMapView: View {
     private let isOwnWindow: Bool
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.serverClient) private var server
     @Environment(\.colorScheme) private var colorScheme
     @State private var model: LiveMapModel
     @State private var location: UserLocation
@@ -74,7 +75,7 @@ public struct LiveMapView: View {
     private let units: UnitSystem
 
     private enum Sheet: String, Identifiable {
-        case search, filters, nearby, watchlist, emergencies, area
+        case search, filters, nearby, watchlist, emergencies, area, history
         var id: String { rawValue }
     }
 
@@ -129,17 +130,7 @@ public struct LiveMapView: View {
             }
         }
         .animation(.snappy, value: model.selection)
-        .sheet(item: $sheet) { sheet in
-            switch sheet {
-            case .search: SearchView(model: model)
-            case .filters:
-                FilterView(filter: $model.filter, units: units) { model.move(to: $0.coordinate, latitudeSpan: 1) }
-            case .nearby: NearbyView(model: model, location: location, units: units)
-            case .watchlist: WatchlistView(model: model)
-            case .emergencies: EmergencyView(model: model)
-            case .area: AreaInfoView(model: model, units: units)
-            }
-        }
+        .sheet(item: $sheet) { sheetContent($0) }
         #if os(macOS)
             .navigationTitle("Map")
         #endif
@@ -263,6 +254,11 @@ public struct LiveMapView: View {
                     Button("Emergencies", systemImage: "exclamationmark.octagon") { sheet = .emergencies }
                     Button("Replay", systemImage: "clock.arrow.circlepath") { model.startReplay() }
                         .disabled(model.recorder.span == nil)
+                    if server != nil {
+                        Button("Past traffic from my server", systemImage: "externaldrive.badge.timemachine") {
+                            sheet = .history
+                        }
+                    }
                 } label: {
                     Label("Map options", systemImage: "square.3.layers.3d")
                         .labelStyle(.iconOnly)
@@ -391,6 +387,30 @@ public struct LiveMapView: View {
         .onMapCameraChange(frequency: .onEnd) { context in
             mapHeading = context.camera.heading
             model.updateViewport(BoundingBox(context.region))
+        }
+    }
+
+    @ViewBuilder
+    private func sheetContent(_ which: Sheet) -> some View {
+        @Bindable var model = model
+        switch which {
+        case .search: SearchView(model: model)
+        case .filters:
+            FilterView(filter: $model.filter, units: units) { model.move(to: $0.coordinate, latitudeSpan: 1) }
+        case .nearby: NearbyView(model: model, location: location, units: units)
+        case .watchlist: WatchlistView(model: model)
+        case .emergencies: EmergencyView(model: model)
+        case .area: AreaInfoView(model: model, units: units)
+        case .history:
+            NavigationStack {
+                TrafficPlaybackView(region: model.viewport)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { sheet = nil } }
+                    }
+            }
+            #if os(macOS)
+                .frame(minWidth: 640, minHeight: 480)
+            #endif
         }
     }
 

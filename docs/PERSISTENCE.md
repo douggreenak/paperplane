@@ -19,4 +19,6 @@ SwiftData can mirror to CloudKit with little code, but:
 - The iCloud capability needs a paid Apple Developer membership and real code signing
 - It does not help a later Android client or the self-hosted backend
 
-**Decision for now:** local only (`cloudKitDatabase: .none`). Revisit with sync (#49).
+**Decision:** the store stays local (`cloudKitDatabase: .none`). Devices sync through the optional self-hosted
+server instead (#49). What a device last saw of the server is kept in the same store as the flights, so that an empty
+store is never mistaken for deleted flights.

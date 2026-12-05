@@ -11,19 +11,35 @@ concurrency:
 jobs:
   build-and-test:
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
       - name: Lint
-        run: xcrun swift-format lint --strict --recursive App Widgets Watch WatchWidgets UITests Packages/PaperplaneKit/Sources Packages/PaperplaneKit/Tests
+        run: xcrun swift-format lint --strict --recursive App Widgets Watch WatchWidgets UITests Packages/PaperplaneKit/Sources Packages/PaperplaneKit/Tests Server/Sources Server/Tests Server/Package.swift
       - name: Test package
         run: swift test --package-path Packages/PaperplaneKit
+      - name: Test server
+        run: swift test --package-path Server
       - name: Generate project
         run: brew install xcodegen && xcodegen generate
       - name: Build macOS
         run: xcodebuild build -project Paperplane.xcodeproj -scheme Paperplane -destination 'generic/platform=macOS' CODE_SIGNING_ALLOWED=NO -quiet
       - name: Build iOS and iPadOS
         run: xcodebuild build -project Paperplane.xcodeproj -scheme Paperplane -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -quiet
+
+  server-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build container
+        run: docker build -f Server/Dockerfile -t paperplane-server .
+      - name: Start it and ask for its status
+        run: |
+          docker run -d --name server -p 8787:8787 -e PAPERPLANE_DEMO=1 -e PAPERPLANE_TOKEN=ci-token-ci-token-ci paperplane-server
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8787/health
+          curl -fsS -H 'Authorization: Bearer ci-token-ci-token-ci' http://127.0.0.1:8787/v1/status
+          docker logs server

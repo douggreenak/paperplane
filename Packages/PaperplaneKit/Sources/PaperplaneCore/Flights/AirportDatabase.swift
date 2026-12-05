@@ -55,6 +55,18 @@ public struct AirportDatabase: Sendable {
         byCode[code.trimmingCharacters(in: .whitespaces).uppercased()].map { entries[$0].airport }
     }
 
+    /// The closest airport within `radius` meters.
+    public func nearest(to place: Coordinate, within radius: Double = 100_000) -> Airport? {
+        var best: (distance: Double, airport: Airport)?
+        for entry in entries {
+            // A cheap test first: nothing further than this in latitude can be close enough.
+            guard abs(entry.airport.coordinate.latitude - place.latitude) <= radius / 100_000 else { continue }
+            let distance = place.distance(to: entry.airport.coordinate)
+            if distance <= radius && distance < best?.distance ?? .infinity { best = (distance, entry.airport) }
+        }
+        return best?.airport
+    }
+
     /// Matches codes, city and name. Exact codes come first, then prefixes, then larger airports.
     public func search(_ text: String, limit: Int = 25) -> [Airport] {
         let query = Self.fold(text.trimmingCharacters(in: .whitespaces))

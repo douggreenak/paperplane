@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationXML)
+    import FoundationXML
+#endif
+
 /// aviationweather.gov for weather and nasstatus.faa.gov for US delays. Both are free US government services.
 public struct PublicAirportInfo: AirportInfoSource {
     private let weather: HTTPClient

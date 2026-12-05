@@ -1,0 +1,19 @@
+# docker compose -f Server/compose.yaml up -d --build
+services:
+  paperplane:
+    build:
+      context: ..
+      dockerfile: Server/Dockerfile
+    restart: unless-stopped
+    ports:
+      # Only this machine. Put a TLS proxy or a private network such as a VPN in front to reach it from elsewhere.
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - paperplane-data:/data
+    environment:
+      # Leave empty to have one made and kept in the data volume.
+      PAPERPLANE_TOKEN: ${PAPERPLANE_TOKEN:-}
+      # south,west,north,east of an area to record for playback; empty records none.
+      PAPERPLANE_RECORD: ${PAPERPLANE_RECORD:-}
+volumes:
+  paperplane-data:

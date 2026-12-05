@@ -56,7 +56,9 @@ public struct PublicOtherTraffic: OtherTrafficSource {
     /// One for the whole app, so that there is only ever one glider connection.
     public static let shared = PublicOtherTraffic()
 
-    private let gliders = OGNFeed()
+    #if canImport(Network)
+        private let gliders = OGNFeed()
+    #endif
     private let ships = HTTPClient(limiter: RateLimiter(minimumInterval: 2), cacheTTL: 20)
     /// CelesTrak asks clients not to fetch the same orbits more than every two hours.
     private let orbits = HTTPClient(limiter: RateLimiter(minimumInterval: 60), cacheTTL: 6 * 3600)
@@ -66,8 +68,12 @@ public struct PublicOtherTraffic: OtherTrafficSource {
     public func contacts(_ kind: OtherTrafficKind, in region: BoundingBox) async throws -> [OtherContact] {
         switch kind {
         case .gliders:
-            return try await gliders.contacts(near: region.center, radius: region.enclosingRadius)
-                .filter { region.contains($0.coordinate) }
+            #if canImport(Network)
+                return try await gliders.contacts(near: region.center, radius: region.enclosingRadius)
+                    .filter { region.contains($0.coordinate) }
+            #else
+                return []
+            #endif
         case .ships:
             guard region.hasShipCoverage else { return [] }
             let url = ShipData.url(center: region.center, radius: region.enclosingRadius, now: .now)

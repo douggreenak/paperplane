@@ -1,0 +1,359 @@
+openapi: 3.1.0
+info:
+  title: Paperplane server
+  version: "1"
+  description: |
+    One household's flights, watched and kept the same on each device.
+
+    Dates are ISO 8601 text without fractions of a second. Distances and altitudes are meters, speeds meters per
+    second, angles degrees. Optional values that are unknown are left out rather than sent as null.
+
+    Paths under `/v1` need `Authorization: Bearer <token>`. A change that would break an existing client gets a new
+    prefix; new optional fields may appear under `/v1`, so clients should ignore what they don't know.
+servers:
+  - url: http://127.0.0.1:8787
+security:
+  - token: []
+paths:
+  /health:
+    get:
+      summary: Whether the server is up
+      security: []
+      responses:
+        "200":
+          description: ok
+          content:
+            text/plain: {schema: {type: string}}
+  /s/{token}:
+    get:
+      summary: The public page of a shared flight
+      security: []
+      parameters:
+        - {name: token, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: A page with the flight, its times and last position. No booking or notes.
+          content:
+            text/html: {schema: {type: string}}
+        "404": {description: The link has expired or been turned off}
+  /v1/status:
+    get:
+      summary: How the server is doing
+      responses:
+        "200": {description: Status, content: {application/json: {schema: {$ref: "#/components/schemas/ServerStatus"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+  /v1/metrics:
+    get:
+      summary: Numbers for a monitor, one "name value" pair per line
+      responses:
+        "200": {description: Metrics, content: {text/plain: {schema: {type: string}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+  /v1/sync:
+    post:
+      summary: Send changes and receive what changed since last time
+      description: |
+        `base` is the revision of the copy a change was made to. A change without one never overwrites a flight the
+        server already has, and a deletion is not undone by an edit made to an older copy. In both cases the server's
+        copy is sent back. Otherwise the last device to sync wins.
+
+        If `serverID` differs from the server's own (a new or restored server), `since` and every `base` are ignored,
+        and the client should send again whatever the server turns out to lack.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/SyncRequest"}}}
+      responses:
+        "200": {description: Changes, content: {application/json: {schema: {$ref: "#/components/schemas/SyncResponse"}}}}
+        "400": {description: Not a sync request}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+  /v1/observations:
+    get:
+      summary: What the server has seen of each flight
+      responses:
+        "200":
+          description: One for each flight
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: "#/components/schemas/FlightObservation"}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+  /v1/events:
+    get:
+      summary: News about flights, oldest first. The latest 500 are kept.
+      parameters:
+        - {name: after, in: query, schema: {type: integer, default: 0}, description: Only events with a higher sequence}
+      responses:
+        "200": {description: Events, content: {application/json: {schema: {$ref: "#/components/schemas/EventPage"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+  /v1/flights/{id}/track:
+    parameters:
+      - {$ref: "#/components/parameters/FlightID"}
+    get:
+      summary: The positions recorded for one flight
+      responses:
+        "200": {description: Path, content: {application/json: {schema: {$ref: "#/components/schemas/TrackHistory"}}}}
+        "400": {description: Not a flight id}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {description: No such flight}
+  /v1/flights/{id}/share:
+    parameters:
+      - {$ref: "#/components/parameters/FlightID"}
+    post:
+      summary: Make a public link, or extend the current one to a day after arrival
+      responses:
+        "200": {description: Link, content: {application/json: {schema: {$ref: "#/components/schemas/ShareLink"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {description: No such flight}
+    delete:
+      summary: Turn the link off
+      responses:
+        "204": {description: Off}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+  /v1/history:
+    get:
+      summary: Recorded traffic of the recorded area
+      description: At most 120 frames are sent; a longer run is sampled evenly.
+      parameters:
+        - {name: from, in: query, required: true, schema: {type: string, format: date-time}}
+        - {name: to, in: query, required: true, schema: {type: string, format: date-time}, description: At most 48 hours after from}
+        - {name: south, in: query, schema: {type: number, default: -90}}
+        - {name: west, in: query, schema: {type: number, default: -180}, description: Greater than east to cross the antimeridian}
+        - {name: north, in: query, schema: {type: number, default: 90}}
+        - {name: east, in: query, schema: {type: number, default: 180}}
+      responses:
+        "200": {description: Frames, content: {application/json: {schema: {$ref: "#/components/schemas/HistoryPage"}}}}
+        "400": {description: Bad time span}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+components:
+  securitySchemes:
+    token: {type: http, scheme: bearer}
+  parameters:
+    FlightID: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+  responses:
+    Unauthorized: {description: Missing or wrong token}
+  schemas:
+    Coordinate:
+      type: object
+      required: [latitude, longitude]
+      properties:
+        latitude: {type: number}
+        longitude: {type: number}
+    Airline:
+      type: object
+      required: [name]
+      properties:
+        iata: {type: string}
+        icao: {type: string}
+        name: {type: string}
+        country: {type: string}
+        radioCallsign: {type: string}
+    Airport:
+      type: object
+      required: [name, coordinate]
+      properties:
+        iata: {type: string}
+        icao: {type: string}
+        name: {type: string}
+        city: {type: string}
+        coordinate: {$ref: "#/components/schemas/Coordinate"}
+        timeZoneIdentifier: {type: string, description: IANA name}
+        country: {type: string, description: ISO 3166 two letter code}
+        elevation: {type: number}
+    FlightTimes:
+      type: object
+      properties:
+        scheduled: {type: string, format: date-time}
+        estimated: {type: string, format: date-time}
+        actual: {type: string, format: date-time}
+    FlightEndpoint:
+      type: object
+      required: [airport, times]
+      properties:
+        airport: {$ref: "#/components/schemas/Airport"}
+        times: {$ref: "#/components/schemas/FlightTimes"}
+        terminal: {type: string}
+        gate: {type: string}
+    Aircraft:
+      type: object
+      required: [icao24, category]
+      properties:
+        icao24: {type: string, pattern: "^~?[0-9a-f]{6}$"}
+        registration: {type: string}
+        typeCode: {type: string}
+        category:
+          type: string
+          enum: [light, small, large, heavy, highPerformance, rotorcraft, glider, lighterThanAir, unmanned, surfaceVehicle, unknown]
+        isMilitary: {type: boolean}
+    Booking:
+      type: object
+      properties:
+        seat: {type: string}
+        confirmationCode: {type: string}
+        cabin: {type: string, enum: [economy, premiumEconomy, business, first]}
+        tags: {type: array, items: {type: string}}
+    Flight:
+      type: object
+      required: [id, number, origin, destination, status]
+      properties:
+        id: {type: string, format: uuid}
+        airline: {$ref: "#/components/schemas/Airline"}
+        number: {type: string}
+        callsign: {type: string}
+        origin: {$ref: "#/components/schemas/FlightEndpoint"}
+        destination: {$ref: "#/components/schemas/FlightEndpoint"}
+        status:
+          type: string
+          enum: [scheduled, boarding, departed, enRoute, landed, arrived, cancelled, diverted, unknown]
+        aircraft: {$ref: "#/components/schemas/Aircraft"}
+        baggageClaim: {type: string}
+        registration: {type: string}
+        booking: {$ref: "#/components/schemas/Booking"}
+    SyncFlight:
+      type: object
+      required: [flight, notes]
+      properties:
+        flight: {$ref: "#/components/schemas/Flight"}
+        notes: {type: string}
+        tripName: {type: string}
+    SyncChange:
+      type: object
+      required: [id]
+      properties:
+        id: {type: string, format: uuid}
+        base: {type: integer, description: Left out for a flight the server hasn't sent this client}
+        value: {$ref: "#/components/schemas/SyncFlight", description: Left out to delete}
+    SyncRecord:
+      type: object
+      required: [id, revision]
+      properties:
+        id: {type: string, format: uuid}
+        revision: {type: integer}
+        value: {$ref: "#/components/schemas/SyncFlight", description: Left out when deleted}
+    SyncRequest:
+      type: object
+      required: [since, changes]
+      properties:
+        since: {type: integer, description: "The last revision seen, or 0"}
+        serverID: {type: string}
+        changes: {type: array, items: {$ref: "#/components/schemas/SyncChange"}}
+    SyncResponse:
+      type: object
+      required: [serverID, revision, records]
+      properties:
+        serverID: {type: string}
+        revision: {type: integer}
+        records: {type: array, items: {$ref: "#/components/schemas/SyncRecord"}}
+    AircraftState:
+      type: object
+      required: [aircraft, coordinate, onGround, positionTime, source]
+      properties:
+        aircraft: {$ref: "#/components/schemas/Aircraft"}
+        callsign: {type: string}
+        coordinate: {$ref: "#/components/schemas/Coordinate"}
+        altitude: {type: number}
+        groundSpeed: {type: number}
+        track: {type: number}
+        verticalRate: {type: number}
+        onGround: {type: boolean}
+        squawk: {type: string}
+        originCountry: {type: string}
+        positionTime: {type: string, format: date-time}
+        source: {type: string, description: Which feed it came from}
+    DelayPrediction:
+      type: object
+      required: [delay, confidence, reasons, madeAt]
+      properties:
+        delay: {type: number, description: Seconds of departure delay expected; 0 when nothing suggests one}
+        confidence: {type: string, enum: [low, medium]}
+        reasons: {type: array, items: {type: string}}
+        madeAt: {type: string, format: date-time}
+    FlightObservation:
+      type: object
+      required: [flightID, landingIsAssumed]
+      properties:
+        flightID: {type: string, format: uuid}
+        aircraft: {$ref: "#/components/schemas/AircraftState"}
+        departed: {type: string, format: date-time}
+        landed: {type: string, format: date-time}
+        landingIsAssumed: {type: boolean}
+        estimatedArrival: {type: string, format: date-time}
+        divertedTo: {$ref: "#/components/schemas/Coordinate"}
+        prediction: {$ref: "#/components/schemas/DelayPrediction"}
+        checked: {type: string, format: date-time}
+    ServerEvent:
+      type: object
+      required: [sequence, flightID, time, kind, title, detail]
+      properties:
+        sequence: {type: integer}
+        flightID: {type: string, format: uuid}
+        time: {type: string, format: date-time}
+        kind: {type: string, enum: [departed, landed, diverted, arrivalChanged, delayExpected, airportNotice, connectionAtRisk]}
+        title: {type: string}
+        detail: {type: string}
+    EventPage:
+      type: object
+      required: [serverID, latest, events]
+      properties:
+        serverID: {type: string}
+        latest: {type: integer}
+        events: {type: array, items: {$ref: "#/components/schemas/ServerEvent"}}
+    ShareLink:
+      type: object
+      required: [path, expires]
+      properties:
+        path: {type: string, description: Relative to the server's address}
+        expires: {type: string, format: date-time}
+    TrackPoint:
+      type: object
+      required: [time, coordinate]
+      properties:
+        time: {type: string, format: date-time}
+        coordinate: {$ref: "#/components/schemas/Coordinate"}
+        altitude: {type: number}
+        groundSpeed: {type: number}
+    TrackHistory:
+      type: object
+      required: [points]
+      properties:
+        points: {type: array, items: {$ref: "#/components/schemas/TrackPoint"}}
+    HistoryAircraft:
+      type: object
+      required: [icao24, latitude, longitude, onGround]
+      properties:
+        icao24: {type: string}
+        callsign: {type: string}
+        latitude: {type: number}
+        longitude: {type: number}
+        altitude: {type: number}
+        track: {type: number}
+        onGround: {type: boolean}
+    HistoryFrame:
+      type: object
+      required: [time, aircraft]
+      properties:
+        time: {type: string, format: date-time}
+        aircraft: {type: array, items: {$ref: "#/components/schemas/HistoryAircraft"}}
+    HistoryPage:
+      type: object
+      required: [frames, isSampled]
+      properties:
+        frames: {type: array, items: {$ref: "#/components/schemas/HistoryFrame"}}
+        isSampled: {type: boolean}
+    AccuracyReport:
+      type: object
+      required: [scored, withinFifteenMinutes]
+      properties:
+        scored: {type: integer, description: Predictions whose flight has since been seen departing}
+        meanError: {type: number, description: Seconds}
+        withinFifteenMinutes: {type: integer}
+    ServerStatus:
+      type: object
+      required: [apiVersion, serverID, started, flights, recordsTraffic, historyBytes, accuracy]
+      properties:
+        apiVersion: {type: integer}
+        serverID: {type: string}
+        started: {type: string, format: date-time}
+        flights: {type: integer}
+        lastCheck: {type: string, format: date-time}
+        lastError: {type: string}
+        recordsTraffic: {type: boolean}
+        historyBytes: {type: integer}
+        accuracy: {$ref: "#/components/schemas/AccuracyReport"}

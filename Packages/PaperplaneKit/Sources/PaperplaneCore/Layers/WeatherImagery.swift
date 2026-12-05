@@ -1,6 +1,9 @@
-import CoreGraphics
 import Foundation
-import ImageIO
+
+#if canImport(ImageIO)
+    import CoreGraphics
+    import ImageIO
+#endif
 
 public enum ImageryKind: String, CaseIterable, Sendable {
     /// Precipitation seen by weather radar. United States and some territories only.
@@ -62,37 +65,42 @@ struct ImageryGrid: Equatable {
         }
     }
 
-    /// Reads an image, keeping the strongest of each `factor` by `factor` block of pixels.
-    init?(image data: Data, kind: ImageryKind, factor: Int) {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-            let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
-            image.width >= factor, image.height >= factor, image.width <= 2048, image.height <= 2048,
-            let space = CGColorSpace(name: CGColorSpace.sRGB)
-        else { return nil }
-        let (w, h) = (image.width, image.height)
-        var pixels = [UInt8](repeating: 0, count: w * h * 4)
-        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
-            guard
-                let context = CGContext(
-                    data: buffer.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
-                    space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-            else { return false }
-            context.interpolationQuality = .none
-            context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
-            return true
-        }
-        guard drawn else { return nil }
-        self.init(width: w / factor, height: h / factor)
-        for y in 0..<height * factor {
-            for x in 0..<width * factor {
-                let i = (y * w + x) * 4
-                let found = Self.level(
-                    red: pixels[i], green: pixels[i + 1], blue: pixels[i + 2], alpha: pixels[i + 3], kind: kind)
-                let cell = (y / factor) * width + x / factor
-                levels[cell] = max(levels[cell], found)
+    #if canImport(ImageIO)
+        /// Reads an image, keeping the strongest of each `factor` by `factor` block of pixels.
+        init?(image data: Data, kind: ImageryKind, factor: Int) {
+            guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+                let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+                image.width >= factor, image.height >= factor, image.width <= 2048, image.height <= 2048,
+                let space = CGColorSpace(name: CGColorSpace.sRGB)
+            else { return nil }
+            let (w, h) = (image.width, image.height)
+            var pixels = [UInt8](repeating: 0, count: w * h * 4)
+            let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+                guard
+                    let context = CGContext(
+                        data: buffer.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                        space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+                else { return false }
+                context.interpolationQuality = .none
+                context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+                return true
+            }
+            guard drawn else { return nil }
+            self.init(width: w / factor, height: h / factor)
+            for y in 0..<height * factor {
+                for x in 0..<width * factor {
+                    let i = (y * w + x) * 4
+                    let found = Self.level(
+                        red: pixels[i], green: pixels[i + 1], blue: pixels[i + 2], alpha: pixels[i + 3], kind: kind)
+                    let cell = (y / factor) * width + x / factor
+                    levels[cell] = max(levels[cell], found)
+                }
             }
         }
-    }
+    #else
+        /// Pictures can only be read on Apple platforms.
+        init?(image data: Data, kind: ImageryKind, factor: Int) { nil }
+    #endif
 
     /// Keeps the stronger of two readings of the same grid.
     mutating func combine(_ other: ImageryGrid) {

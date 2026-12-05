@@ -85,10 +85,15 @@ struct RootView: View {
     @AppStorage("demoData") private var demoData = false
 
     var body: some View {
+        content.environment(\.serverClient, ServerAccount.shared.client)
+    }
+
+    @ViewBuilder
+    private var content: some View {
         if showsOnlyMap {
             map
         } else {
-            tabs
+            tabs.modifier(ServerRefresh())
         }
     }
 
@@ -208,6 +213,11 @@ struct SettingsView: View {
                         Text("Metric").tag(UnitSystem.metric)
                         Text("Imperial").tag(UnitSystem.imperial)
                     }
+                }
+                Section {
+                    NavigationLink("My server") { ServerSettingsView() }
+                } footer: {
+                    Text("Keep flights in step across devices, with history and live links, using a server you run.")
                 }
                 Section {
                     NavigationLink("My receiver") { ReceiverSettings() }

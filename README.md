@@ -4,13 +4,13 @@ A single app that replaces **Flighty** and **Flightradar24**: a beautiful person
 
 - **iOS first**, with native **iPad** and **Mac** versions from one multiplatform codebase
 - **Android** is a possible later phase (Kotlin / Jetpack Compose), so the backend and API stay platform-neutral
-- **Self-hosted backend** for alerts, Live Activities and delay predictions (planned)
+- **Optional self-hosted server** for watching flights, syncing devices, delay estimates, playback and live links
 - **Free data feeds first**, with pluggable providers so paid sources can be swapped in later
 
 ## Status
 
 Foundation (phase 0), most of the live map (phase 1) and My Flights (phase 2), airport pages (phase 3), parts of Map
-Pro (phase 4, including weather and airspace layers), reading your own ADS-B receiver, widgets, Live Activities,
+Pro (phase 4, including weather and airspace layers), a first self-hosted server (phase 5), reading your own ADS-B receiver, widgets, Live Activities,
 reminders, Shortcuts and a basic Apple Watch app (phase 6), import and export (phase 7), insights (phase 8, with a
 year in review), and two-column layouts, a menu bar item and a Dock badge for iPad and Mac (phase 9). Flights keep
 seat, confirmation code, cabin and tags. Flight times, including changes to them, are entered by hand, because no
@@ -23,6 +23,7 @@ brew install xcodegen
 xcodegen generate            # creates Paperplane.xcodeproj
 open Paperplane.xcodeproj
 swift test --package-path Packages/PaperplaneKit
+swift test --package-path Server
 xcodebuild test -project Paperplane.xcodeproj -scheme PaperplaneUITests -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 ```
 
@@ -58,6 +59,11 @@ ordinary traffic and have their own icons and filters.
 For US registered aircraft, their details and a search for the tail number show the FAA's record: serial number, year
 built, model and registered owner.
 
+You can run your own [server](Server/README.md). With it set up in Settings, flights sync between devices, each flight
+shows what the server has seen of it and a delay estimate, past traffic and flight paths can be played back, and a
+flight can be shared by link. Its alerts reach a device only while the app is running; there are no push
+notifications.
+
 On iPad and Mac the map's options menu can open the map in a window of its own, for example to fill a second screen.
 
 The modules `PaperplaneCore`, `PaperplaneUI`, `PaperplaneMap`, `PaperplaneTrips` and `PaperplaneAirports` are targets of one local package,
@@ -71,6 +77,7 @@ The modules `PaperplaneCore`, `PaperplaneUI`, `PaperplaneMap`, `PaperplaneTrips`
 | [FEATURE_PARITY](docs/FEATURE_PARITY.md) | Every Flighty and Flightradar24 feature, mapped to an issue |
 | [DATA_SOURCES](docs/DATA_SOURCES.md) | Where flight data comes from, limits and provider strategy |
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | App, backend and data design |
+| [Server](Server/README.md) | Running your own server, and its [API](Server/openapi.yaml) |
 | [PERSISTENCE](docs/PERSISTENCE.md) | SwiftData schema, migrations and the CloudKit decision |
 | [PERFORMANCE](docs/PERFORMANCE.md) | Measured CPU and memory use |
 

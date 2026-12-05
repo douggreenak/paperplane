@@ -1,0 +1,8 @@
+# Only the server and the package it shares with the app are needed to build it.
+*
+!Packages/PaperplaneKit
+!Server
+**/.build
+**/.DS_Store
+Server/data
+**/.env

@@ -19,12 +19,16 @@ UI -> Repository -> FlightDataProvider (protocol) -> OpenSky | adsb.lol | Airpla
 
 ## Backend (Phase 5, self-hosted)
 
-- Tracks the set of flights users follow, polls providers, diffs state
-- Delay prediction service
-- APNs push and Live Activity updates
-- Sync API, versioned and platform-neutral so an Android client can use it
+An optional server in `Server/`, decided in [adr/0001](adr/0001-backend.md).
+
+- Polls the free feeds for followed flights, diffs what it sees into events, and estimates delays
+- Syncs flights between devices and serves live links
+- Records flight paths, and the traffic of a chosen area, for playback
+- API versioned and described in `Server/openapi.yaml`, so an Android client can use it
 - Containerized, deployable to a home server or VPS
+- Not built: APNs push and Live Activity updates, which need a paid developer account
 
 ## Cross-platform considerations
 
-Keep the wire format (JSON or protobuf) and API documented separately from Swift types, so an Android client does not require backend changes.
+Keep the wire format (JSON) and API documented separately from Swift types, so an Android client does not require
+backend changes.
