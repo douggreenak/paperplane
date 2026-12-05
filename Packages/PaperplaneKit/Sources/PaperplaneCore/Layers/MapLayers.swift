@@ -81,12 +81,36 @@ public struct AirspaceArea: Hashable, Sendable, Identifiable {
     public var polygon: [Coordinate]
 }
 
+/// The edge of an air traffic control center's area or a flight information region.
+public struct ControlBoundary: Hashable, Sendable, Identifiable {
+    public var id: String
+    /// Such as `ZAN`.
+    public var code: String
+    public var name: String
+    public var isFlightInformationRegion: Bool
+    public var polygon: [Coordinate]
+}
+
+/// One published stretch of an airway.
+public struct AirwaySegment: Hashable, Sendable, Identifiable {
+    public var id: String
+    /// Such as `V319` or `J501`.
+    public var name: String
+    public var points: [Coordinate]
+}
+
 public protocol MapLayerSource: Sendable {
     func stations(in region: BoundingBox) async throws -> [StationWeather]
     /// Current SIGMETs worldwide.
     func hazards(at date: Date) async throws -> [HazardArea]
     /// United States only.
     func airspace(in region: BoundingBox) async throws -> [AirspaceArea]
+    /// Air traffic control center and flight information region edges. United States only.
+    func boundaries(in region: BoundingBox) async throws -> [ControlBoundary]
+    /// United States only.
+    func airways(in region: BoundingBox) async throws -> [AirwaySegment]
+    /// Empty where there is no weather to show, or no coverage.
+    func imagery(_ kind: ImageryKind, in region: BoundingBox) async throws -> [ImageryCell]
 }
 
 extension BoundingBox {

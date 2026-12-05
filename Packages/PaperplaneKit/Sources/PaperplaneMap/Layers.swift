@@ -8,17 +8,35 @@ public struct MapLayers: Hashable, Sendable {
     public var weather: Bool
     public var hazards: Bool
     public var airspace: Bool
+    public var boundaries: Bool
+    public var airways: Bool
+    public var radar: Bool
+    public var clouds: Bool
+    public var lightning: Bool
 
-    public init(weather: Bool = false, hazards: Bool = false, airspace: Bool = false) {
+    public init(
+        weather: Bool = false, hazards: Bool = false, airspace: Bool = false, boundaries: Bool = false,
+        airways: Bool = false, radar: Bool = false, clouds: Bool = false, lightning: Bool = false
+    ) {
         self.weather = weather
         self.hazards = hazards
         self.airspace = airspace
+        self.boundaries = boundaries
+        self.airways = airways
+        self.radar = radar
+        self.clouds = clouds
+        self.lightning = lightning
     }
 
-    var isEmpty: Bool { !weather && !hazards && !airspace }
+    var isEmpty: Bool { self == MapLayers() }
 }
 
 struct LayerContent: MapContent {
+    let clouds: [ImageryCell]
+    let radar: [ImageryCell]
+    let lightning: [ImageryCell]
+    let boundaries: [ControlBoundary]
+    let airways: [AirwaySegment]
     let airspace: [AirspaceArea]
     let hazards: [HazardArea]
     let stations: [StationWeather]
@@ -26,7 +44,44 @@ struct LayerContent: MapContent {
     let units: UnitSystem
     let showDetails: () -> Void
 
+    /// Airway names drawn on the map. All of them are in the list.
+    private static let labelledAirways = 30
+
+    /// One segment of each airway, to carry its name.
+    private var labels: [AirwaySegment] {
+        var seen: Set<String> = []
+        return Array(airways.filter { seen.insert($0.name).inserted }.prefix(Self.labelledAirways))
+    }
+
     var body: some MapContent {
+        ForEach(clouds) { cell in
+            MapPolygon(coordinates: Self.corners(cell.bounds))
+                .foregroundStyle(Color(white: 0.35).opacity(cell.level > 1 ? 0.45 : 0.25))
+        }
+        ForEach(radar) { cell in
+            MapPolygon(coordinates: Self.corners(cell.bounds))
+                .foregroundStyle(Self.radarColor(cell.level).opacity(cell.level > 1 ? 0.55 : 0.35))
+        }
+        ForEach(lightning) { cell in
+            MapPolygon(coordinates: Self.corners(cell.bounds))
+                .foregroundStyle(Self.lightningColor(cell.level).opacity(0.7))
+        }
+        ForEach(boundaries) { boundary in
+            MapPolyline(coordinates: (boundary.polygon + boundary.polygon.prefix(1)).map { CLLocationCoordinate2D($0) })
+                .stroke(
+                    .purple.opacity(0.8),
+                    style: StrokeStyle(lineWidth: 2, dash: boundary.isFlightInformationRegion ? [8, 5] : []))
+        }
+        ForEach(airways) { airway in
+            MapPolyline(coordinates: airway.points.map { CLLocationCoordinate2D($0) })
+                .stroke(.teal.opacity(0.75), lineWidth: 1)
+        }
+        ForEach(labels) { airway in
+            Annotation("", coordinate: CLLocationCoordinate2D(airway.points[airway.points.count / 2])) {
+                badge(airway.name, color: .teal)
+            }
+            .annotationTitles(.hidden)
+        }
         ForEach(airspace) { area in
             let color: Color = area.kind.isSpecialUse ? .red : .blue
             MapPolygon(coordinates: area.polygon.map { CLLocationCoordinate2D($0) })
@@ -57,6 +112,29 @@ struct LayerContent: MapContent {
                         .compactMap { $0 }.joined(separator: ", "))
             }
             .annotationTitles(.hidden)
+        }
+    }
+
+    private static func corners(_ box: BoundingBox) -> [CLLocationCoordinate2D] {
+        [(box.north, box.west), (box.north, box.east), (box.south, box.east), (box.south, box.west)]
+            .map { CLLocationCoordinate2D(latitude: $0.0, longitude: $0.1) }
+    }
+
+    /// Close to the weather service's own colours, from faint to heavy.
+    static func radarColor(_ level: Int) -> Color {
+        switch level {
+        case 1: .cyan
+        case 2: .green
+        case 3: .yellow
+        default: .red
+        }
+    }
+
+    static func lightningColor(_ level: Int) -> Color {
+        switch level {
+        case 1: .yellow
+        case 2: .orange
+        default: Color(red: 0.6, green: 0, blue: 0)
         }
     }
 
@@ -117,6 +195,34 @@ struct AreaInfoView: View {
                         }
                     }
                 }
+                if !model.boundaries.isEmpty {
+                    Section("Control boundaries") {
+                        ForEach(Self.unique(model.boundaries.map(boundaryName)), id: \.self) { Text($0) }
+                    }
+                }
+                if !model.airways.isEmpty {
+                    Section("Airways") {
+                        Text(Self.unique(model.airways.map(\.name)).joined(separator: ", "))
+                    }
+                }
+                if !model.radar.isEmpty || !model.clouds.isEmpty || !model.lightning.isEmpty {
+                    Section("Weather pictures") {
+                        if !model.radar.isEmpty {
+                            Text("Radar: NOAA. Blue is faint, then green and yellow, and red is heavy.")
+                        }
+                        if !model.lightning.isEmpty {
+                            Text(
+                                "Lightning: NOAA strike density over the last quarter hour, yellow to dark red as it "
+                                    + "gets denser."
+                            )
+                        }
+                        if !model.clouds.isEmpty {
+                            Text(
+                                "Clouds: NOAA satellite infrared, darker where colder. Very cold ground can look like cloud."
+                            )
+                        }
+                    }
+                }
                 if !model.stations.isEmpty {
                     Section("Airport weather") {
                         ForEach(model.stations) { station in
@@ -145,6 +251,16 @@ struct AreaInfoView: View {
             }
         }
         .sheetSizing()
+    }
+
+    private func boundaryName(_ boundary: ControlBoundary) -> String {
+        // The published names are in capitals and may already end in "FIR".
+        let name = boundary.name.replacing(/\ FIR$/, with: "").capitalized
+        return "\(boundary.code) · \(name)" + (boundary.isFlightInformationRegion ? " (FIR)" : "")
+    }
+
+    private static func unique(_ names: [String]) -> [String] {
+        Set(names).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 
     private func row(_ title: String, _ detail: String) -> some View {

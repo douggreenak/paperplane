@@ -71,6 +71,11 @@ shown is for the user's own flights.
 - Airport weather categories, wind, temperature and SIGMETs: aviationweather.gov (free, US government). SIGMETs are
   worldwide
 - Airspace: FAA open data (Class B, C, D and special use). United States only, outlines simplified to about 200 m
+- Radar: NOAA's base reflectivity services (contiguous US, Alaska, Hawaii, Caribbean, Guam). Clouds: nowCOAST's
+  global infrared mosaic, where very cold ground can look like cloud. Lightning: nowCOAST's 15 minute strike density,
+  25° S to 80° N and 110° E to 0°. All are free US government services, cached 5 minutes and read into a grid of at
+  most 96 squares across
+- Control boundaries (ARTCC and FIR) and airways: FAA open data. United States and the neighboring regions it lists
 - Own receiver: the `aircraft.json` from readsb, dump1090 or tar1090 on the local network, read only
 - None of this is suitable for planning or conducting a flight
 

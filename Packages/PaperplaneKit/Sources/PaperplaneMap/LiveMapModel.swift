@@ -31,6 +31,11 @@ public final class LiveMapModel {
     public private(set) var stations: [StationWeather] = []
     public private(set) var hazards: [HazardArea] = []
     public private(set) var airspace: [AirspaceArea] = []
+    public private(set) var boundaries: [ControlBoundary] = []
+    public private(set) var airways: [AirwaySegment] = []
+    public private(set) var radar: [ImageryCell] = []
+    public private(set) var clouds: [ImageryCell] = []
+    public private(set) var lightning: [ImageryCell] = []
     public private(set) var layerWarning: String?
 
     /// What has been seen this session.
@@ -161,6 +166,8 @@ public final class LiveMapModel {
     /// Widest view, in degrees of latitude, at which each local layer is fetched.
     static let stationSpan = 15.0
     static let airspaceSpan = 6.0
+    static let airwaySpan = 6.0
+    static let boundarySpan = 40.0
 
     /// Fetches the wanted overlays for the current region. A layer that fails leaves the others alone.
     public func loadLayers(_ wanted: MapLayers) async {
@@ -202,6 +209,71 @@ public final class LiveMapModel {
             } catch {
                 problems.append("Airspace is unavailable")
             }
+        }
+
+        if !wanted.boundaries {
+            boundaries = []
+        } else if area.latitudeSpan > Self.boundarySpan * Self.padding {
+            boundaries = []
+            problems.append("Zoom in for control boundaries")
+        } else {
+            do {
+                boundaries = try await source.boundaries(in: area)
+            } catch {
+                problems.append("Control boundaries are unavailable")
+            }
+        }
+
+        if !wanted.airways {
+            airways = []
+        } else if area.latitudeSpan > Self.airwaySpan * Self.padding {
+            airways = []
+            problems.append("Zoom in for airways")
+        } else {
+            do {
+                airways = try await source.airways(in: area)
+            } catch {
+                problems.append("Airways are unavailable")
+            }
+        }
+
+        if !wanted.radar {
+            radar = []
+        } else if area.hasRadarCoverage {
+            do {
+                radar = try await source.imagery(.radar, in: area)
+            } catch {
+                radar = []
+                problems.append("Radar is unavailable")
+            }
+        } else {
+            radar = []
+            problems.append("No radar here: United States only")
+        }
+
+        if !wanted.clouds {
+            clouds = []
+        } else {
+            do {
+                clouds = try await source.imagery(.clouds, in: area)
+            } catch {
+                clouds = []
+                problems.append("Cloud pictures are unavailable")
+            }
+        }
+
+        if !wanted.lightning {
+            lightning = []
+        } else if area.hasCoverage(.lightning) {
+            do {
+                lightning = try await source.imagery(.lightning, in: area)
+            } catch {
+                lightning = []
+                problems.append("Lightning data is unavailable")
+            }
+        } else {
+            lightning = []
+            problems.append("No lightning data here")
         }
 
         guard !Task.isCancelled else { return }

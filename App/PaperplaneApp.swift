@@ -227,6 +227,7 @@ struct SettingsView: View {
                     Link("OurAirports (airports)", destination: URL(string: "https://ourairports.com")!)
                     Link("Weather: aviationweather.gov", destination: URL(string: "https://aviationweather.gov")!)
                     Link("US airport status: FAA", destination: URL(string: "https://nasstatus.faa.gov")!)
+                    Link("Radar and satellite pictures: NOAA", destination: URL(string: "https://www.weather.gov")!)
                     Link(
                         "US airspace: FAA open data", destination: URL(string: "https://adds-faa.opendata.arcgis.com")!)
                     Link("OpenFlights time zones (ODbL)", destination: URL(string: "https://openflights.org/data")!)

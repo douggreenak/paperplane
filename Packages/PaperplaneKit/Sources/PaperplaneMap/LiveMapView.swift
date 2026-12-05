@@ -63,6 +63,11 @@ public struct LiveMapView: View {
     @AppStorage("notifiesEmergencies") private var notifiesEmergencies = false
     @AppStorage("layerHazards") private var showsHazards = false
     @AppStorage("layerAirspace") private var showsAirspace = false
+    @AppStorage("layerBoundaries") private var showsBoundaries = false
+    @AppStorage("layerAirways") private var showsAirways = false
+    @AppStorage("layerRadar") private var showsRadar = false
+    @AppStorage("layerClouds") private var showsClouds = false
+    @AppStorage("layerLightning") private var showsLightning = false
     private let units: UnitSystem
 
     private enum Sheet: String, Identifiable {
@@ -160,7 +165,8 @@ public struct LiveMapView: View {
             while (try? await Task.sleep(for: delay)) != nil {
                 await model.loadLayers(layers)
                 guard !layers.isEmpty else { return }
-                delay = .seconds(600)
+                // Radar pictures change every few minutes.
+                delay = .seconds(layers.radar || layers.lightning ? 300 : 600)
             }
         }
         .onChange(of: shows3D) { tilt() }
@@ -170,7 +176,10 @@ public struct LiveMapView: View {
     private var isActive: Bool { isVisible && scenePhase != .background }
 
     private var layers: MapLayers {
-        MapLayers(weather: showsWeather, hazards: showsHazards, airspace: showsAirspace)
+        MapLayers(
+            weather: showsWeather, hazards: showsHazards, airspace: showsAirspace, boundaries: showsBoundaries,
+            airways: showsAirways, radar: showsRadar, clouds: showsClouds,
+            lightning: showsLightning)
     }
 
     private var controls: some View {
@@ -195,10 +204,19 @@ public struct LiveMapView: View {
                             ForEach(FollowView.allCases, id: \.self) { Text($0.title).tag($0) }
                         }
                     }
-                    Section("Layers") {
+                    Section("Weather") {
+                        Toggle("Radar (US)", isOn: $showsRadar)
+                        Toggle("Clouds", isOn: $showsClouds)
+                        Toggle("Lightning", isOn: $showsLightning)
                         Toggle("Airport weather", isOn: $showsWeather)
                         Toggle("Weather hazards", isOn: $showsHazards)
-                        Toggle("Airspace (US)", isOn: $showsAirspace)
+                    }
+                    Section("Airspace and ATC (US)") {
+                        Toggle("Airspace", isOn: $showsAirspace)
+                        Toggle("Control boundaries", isOn: $showsBoundaries)
+                        Toggle("Airways", isOn: $showsAirways)
+                    }
+                    Section {
                         if !layers.isEmpty {
                             Button("In this area", systemImage: "list.bullet") { sheet = .area }
                         }
@@ -279,6 +297,9 @@ public struct LiveMapView: View {
                 }
             }
             LayerContent(
+                clouds: showsClouds ? model.clouds : [], radar: showsRadar ? model.radar : [],
+                lightning: showsLightning ? model.lightning : [],
+                boundaries: showsBoundaries ? model.boundaries : [], airways: showsAirways ? model.airways : [],
                 airspace: showsAirspace ? model.airspace : [],
                 hazards: showsHazards ? model.visibleHazards : [],
                 stations: showsWeather ? model.stations : [], mapHeading: mapHeading, units: units

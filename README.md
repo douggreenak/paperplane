@@ -47,6 +47,10 @@ flight without opening the app (an arrival time left out is estimated from the d
 Search finds airlines by name or code, and flights written either way (`AS65` or `Alaska 65`). Airline pages show codes
 and hubs from Wikidata, the airline's aircraft in the air when asked, and your own record with it. There are no logos.
 
+The map has weather layers (NOAA radar for the United States, satellite clouds worldwide, lightning for the Americas
+and the Pacific, SIGMETs and airport weather) and FAA airspace, control boundaries and airways. Radar, clouds and
+lightning are drawn as coarse squares, because the system map can't lay a picture over the ground.
+
 On iPad and Mac the map's options menu can open the map in a window of its own, for example to fill a second screen.
 
 The modules `PaperplaneCore`, `PaperplaneUI`, `PaperplaneMap`, `PaperplaneTrips` and `PaperplaneAirports` are targets of one local package,
