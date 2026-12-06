@@ -12,7 +12,7 @@
 ## Data layer
 
 ```
-UI -> Repository -> FlightDataProvider (protocol) -> OpenSky | adsb.lol | Airplanes.live | server
+UI -> Repository -> FlightDataProvider (protocol) -> OpenSky | adsb.lol | own receiver | server
                          |
                     Cache (SwiftData, in-memory tiles)
 ```

@@ -33,6 +33,7 @@ public struct AirportPage: View {
         Form {
             overview
             if airport.hasFAAStatus { statusSection }
+            usualDepartures
             if let code = airport.iata { AirportOnTimeSection(code: code) }
             weatherSection
             forecastSection
@@ -109,6 +110,37 @@ public struct AirportPage: View {
         var style = Date.FormatStyle.dateTime.hour().minute().timeZone()
         style.timeZone = zone
         return date.formatted(style)
+    }
+
+    /// What usually leaves next. It says nothing of delays, cancellations or gates.
+    @ViewBuilder
+    private var usualDepartures: some View {
+        let next = ScheduleDatabase.bundled.upcomingDepartures(from: airport, after: .now, limit: 8)
+        if !next.isEmpty, let zone = airport.timeZone {
+            Section {
+                ForEach(next, id: \.flight.id) { item in
+                    LabeledContent {
+                        Text(
+                            item.departure.formatted(Date.FormatStyle(timeZone: zone).hour().minute()))
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(item.flight.designator) to \(item.flight.destination)")
+                            if let city = services.airports.airport(code: item.flight.destination)?.city {
+                                Text(city).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            } header: {
+                Text("Usual departures")
+            } footer: {
+                Text(
+                    "US airlines' usual schedules from the month to \(ScheduleDatabase.bundled.period?.lastMonth ?? "recently") "
+                        + "(US Department of Transportation). This is not live: flights may be late, changed or cancelled."
+                )
+            }
+        }
     }
 
     private var statusSection: some View {

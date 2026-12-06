@@ -48,8 +48,14 @@ struct FlightEditor: View {
                     Button("Fill in the usual route") { Task { await fillRoute() } }
                         .disabled(draft.normalizedNumber.isEmpty || isLookingUp)
                 } footer: {
-                    Text(lookupMessage ?? "Free sources don't publish schedules, so you enter the times.")
+                    Text(
+                        lookupMessage
+                            ?? (schedule.isEmpty
+                                ? "Free sources don't publish schedules, so you enter the times."
+                                : "US airlines' usual times are filled in from what the flight did lately. "
+                                    + "Other flights need their times entered."))
                 }
+                usualSchedule
                 Section("Route") {
                     airportRow("From", \.origin)
                     airportRow("To", \.destination)
@@ -117,6 +123,67 @@ struct FlightEditor: View {
         #if os(macOS)
             .frame(minWidth: 480, minHeight: 560)
         #endif
+    }
+
+    private var schedule: ScheduleDatabase { .bundled }
+
+    /// Usual schedules for the flight number typed, or else for the route chosen.
+    @ViewBuilder
+    private var usualSchedule: some View {
+        let term = SearchTerm(draft.normalizedNumber).iataFlight
+        let byNumber =
+            term.flatMap { found in
+                Int(found.number).map { schedule.flights(carrier: found.airline, number: $0) }
+            } ?? []
+        let byRoute: [ScheduledFlight] =
+            byNumber.isEmpty && draft.origin?.iata != nil && draft.destination?.iata != nil
+            ? schedule.flights(from: draft.origin?.iata ?? "", to: draft.destination?.iata ?? "") : []
+        let weekday = draft.departureISOWeekday
+        let all = byNumber.isEmpty ? byRoute : byNumber
+        let onTheDay = all.filter { $0.runs(onWeekday: weekday) }
+        let shown = Array((onTheDay.isEmpty ? all : onTheDay).prefix(12))
+        if !shown.isEmpty {
+            Section {
+                ForEach(shown) { flight in
+                    Button {
+                        Task { await use(flight) }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(flight.designator) · \(flight.origin) → \(flight.destination)")
+                            Text(
+                                "\(Self.clock(flight.departureMinute)), \(FlightFormat.duration(TimeInterval(flight.minutes * 60))), \(flight.weekdayText)"
+                            )
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            } header: {
+                Text(byNumber.isEmpty ? "Flights on this route" : "Usual schedule")
+            } footer: {
+                Text(
+                    "Times are what these flights did in the month to \(schedule.period?.lastMonth ?? "recently") (US Department "
+                        + "of Transportation), not a published schedule. Check them against your booking."
+                        + (onTheDay.isEmpty ? " None of them ran on that day of the week." : ""))
+            }
+        }
+    }
+
+    private static func clock(_ minute: Int) -> String {
+        Date(timeIntervalSince1970: TimeInterval(minute * 60))
+            .formatted(Date.FormatStyle(timeZone: WallClock.utc).hour().minute())
+    }
+
+    private func use(_ flight: ScheduledFlight) async {
+        guard let from = services.airports.airport(code: flight.origin),
+            let to = services.airports.airport(code: flight.destination)
+        else { return }
+        async let origin = services.complete(from)
+        async let destination = services.complete(to)
+        let airports = await (origin, destination)
+        draft.apply(flight, origin: airports.0, destination: airports.1)
+        lookupMessage = "Filled in from the usual schedule of \(flight.designator). Check it matches your booking."
     }
 
     private func airportRow(_ title: LocalizedStringKey, _ end: WritableKeyPath<FlightDraft, Airport?>) -> some View {

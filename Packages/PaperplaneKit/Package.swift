@@ -16,6 +16,7 @@ let package = Package(
             name: "PaperplaneCore",
             resources: [
                 .copy("Resources/airlines.tsv"), .copy("Resources/airports.tsv"), .copy("Resources/ontime.tsv"),
+                .copy("Resources/schedule.tsv"),
                 .copy("Resources/runways.tsv"),
             ]),
         .target(name: "PaperplaneUI", dependencies: ["PaperplaneCore"]),

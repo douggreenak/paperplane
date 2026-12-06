@@ -19,7 +19,9 @@ struct ConnectionSection: View {
             } header: {
                 Text("Connections")
             } footer: {
-                Text("Based on the times entered and a general rule of thumb. Check with your airline.")
+                Text(
+                    "Based on the times entered and a general rule of thumb. Other flights listed come from usual "
+                        + "schedules, not from what is open to book. Check with your airline.")
             }
         }
     }
@@ -41,6 +43,13 @@ private struct ConnectionRow: View {
                     + "allow \(FlightFormat.duration(connection.suggestedMinimum))"
             )
             .font(.subheadline)
+            ForEach(alternatives, id: \.self) { item in
+                Text(
+                    "\(item.flight.designator) leaves \(FlightFormat.time(item.departure, at: connection.airport)) "
+                        + "for \(item.flight.destination)"
+                )
+                .font(.caption)
+            }
             if connection.changesTerminal {
                 Text(
                     "Terminal \(connection.inbound.destination.terminal ?? "") to "
@@ -51,6 +60,11 @@ private struct ConnectionRow: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// Other flights to the same place that leave in time, from the usual schedules.
+    private var alternatives: [Connection.Alternative] {
+        connection.alternatives(in: .bundled)
     }
 
     private var title: String {

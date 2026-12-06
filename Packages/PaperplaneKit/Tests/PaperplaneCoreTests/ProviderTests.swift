@@ -50,12 +50,12 @@ struct ProviderTests {
         let good = StubTransport([HTTPResponse(status: 200, body: try fixture("opensky"))])
         let bad = StubTransport([HTTPResponse(status: 403)])
         let merged = MergedProvider([
-            ReadsbProvider.airplanesLive(client: client(bad)),
+            ReadsbProvider.adsbLol(client: client(bad)),
             OpenSkyProvider(client: client(good)),
         ])
         let snapshot = try await merged.snapshot(in: london)
         #expect(snapshot.aircraft.count == 5)
-        #expect(snapshot.failures.keys.contains(.airplanesLive))
+        #expect(snapshot.failures.keys.contains(.adsbLol))
     }
 
     @Test func mergedProviderThrowsWhenAllFail() async {

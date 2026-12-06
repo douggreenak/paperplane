@@ -11,7 +11,7 @@ Source: **F** = Flighty, **R** = Flightradar24, **B** = both, **P** = Paperplane
 | #5 | CI: build and test on GitHub Actions | P | 0 Foundation |
 | #6 | Networking layer, caching and rate limiting | P | 0 Foundation |
 | #7 | OpenSky provider implementation | P | 1 Live Map |
-| #8 | adsb.lol and Airplanes.live providers | P | 1 Live Map |
+| #8 | adsb.lol provider (Airplanes.live dropped) | P | 1 Live Map |
 | #9 | Global live aircraft map | B | 1 Live Map |
 | #10 | Aircraft detail card | R | 1 Live Map |
 | #11 | Flight path trail and planned route | R | 1 Live Map |

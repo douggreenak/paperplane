@@ -13,8 +13,8 @@ Foundation (phase 0), most of the live map (phase 1) and My Flights (phase 2), a
 Pro (phase 4, including weather and airspace layers), a first self-hosted server (phase 5), reading your own ADS-B receiver, widgets, Live Activities,
 reminders, Shortcuts and a basic Apple Watch app (phase 6), import and export (phase 7), insights (phase 8, with a
 year in review), and two-column layouts, a menu bar item and a Dock badge for iPad and Mac (phase 9). Flights keep
-seat, confirmation code, cabin and tags. Flight times, including changes to them, are entered by hand, because no
-schedule source has been chosen. See [docs/ROADMAP.md](docs/ROADMAP.md), the [issues](../../issues) and the GitHub Roadmap project.
+seat, confirmation code, cabin and tags. Flight times for US airlines come from their usual schedule over the last month; for other airlines, and for
+changes to times, they are entered by hand. See [docs/ROADMAP.md](docs/ROADMAP.md), the [issues](../../issues) and the GitHub Roadmap project.
 
 ## Build
 

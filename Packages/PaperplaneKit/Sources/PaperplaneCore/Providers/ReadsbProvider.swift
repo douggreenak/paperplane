@@ -1,6 +1,6 @@
 import Foundation
 
-/// Community feeds that serve readsb's "v2" JSON: adsb.lol and Airplanes.live.
+/// Community feeds that serve readsb's "v2" JSON: adsb.lol, and any other feed that serves the same format.
 public struct ReadsbProvider: FlightDataProvider {
     public let id: ProviderID
     private let client: HTTPClient
@@ -29,16 +29,6 @@ public struct ReadsbProvider: FlightDataProvider {
             // The server advertises 500 requests per 24 hours.
             client: client ?? HTTPClient(limiter: RateLimiter(minimumInterval: 1, dailyBudget: 500)),
             pointPath: { "lat/\(format($0.latitude))/lon/\(format($0.longitude))/dist/\($1)" }
-        )
-    }
-
-    /// Airplanes.live rejects clients it hasn't approved (HTTP 403), so it isn't enabled by default.
-    public static func airplanesLive(client: HTTPClient? = nil) -> ReadsbProvider {
-        ReadsbProvider(
-            id: .airplanesLive,
-            baseURL: URL(string: "https://api.airplanes.live/v2")!,
-            client: client ?? HTTPClient(limiter: RateLimiter(minimumInterval: 1)),
-            pointPath: { "point/\(format($0.latitude))/\(format($0.longitude))/\($1)" }
         )
     }
 

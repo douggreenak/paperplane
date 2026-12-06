@@ -8,7 +8,6 @@ Verify each provider's current terms, rate limits and pricing before depending o
 |---|---|---|
 | OpenSky Network | Free, rate-limited | Research-oriented, non-commercial terms, anonymous access is heavily limited |
 | adsb.lol | Free | Community feed, open data |
-| Airplanes.live | Free | Community feed, check terms for app use |
 | ADS-B Exchange | Paid API | Unfiltered feed |
 | Own receiver (RTL-SDR) | Hardware cost | Possible later for local coverage and feeding |
 
@@ -16,7 +15,7 @@ Verify each provider's current terms, rate limits and pricing before depending o
 
 - adsb.lol sends `x-ratelimit-limit: 500` with a 24 hour window
 - OpenSky anonymous access has 400 credits a day; a small bounding box costs 1, a worldwide query 4
-- Airplanes.live answered HTTP 403 and asks clients to email contact@airplanes.live first. The provider exists but is not enabled
+- Airplanes.live is not used: it asks clients to register first, and its terms are not free for this purpose
 - adsb.lol queries are capped at a 250 nautical mile radius, so wide views are only partly covered by it
 - The nearby aircraft widget asks adsb.lol about every 30 minutes, roughly 48 of the 500 daily requests;
   iOS decides the actual timing
@@ -72,6 +71,22 @@ vary. The Wikidata query service was limiting requests to one a minute that day.
 Airline logos are not shown. They are trademarks and mostly not freely licensed, and no source with clear terms has
 been chosen. An airline page's list of aircraft in the air asks the feeds for all traffic (4 OpenSky credits) only when
 tapped, and counts callsigns, so it is not a fleet list.
+
+## Usual schedules
+
+| Source | Used for | Notes |
+|---|---|---|
+| US Department of Transportation, on-time performance (Marketing Carrier) | When a US airline's flight number usually leaves, how long it is scheduled to take and on which weekdays | Public domain. `scripts/build_schedule.py` boils the last 35 days of the files down to a bundled table of about 1.2 MB |
+
+This fills in the add-flight form (by flight number, or by route), lists a few other flights from the layover airport
+when a connection is tight or missed, and shows the next usual departures on an airport's page. It is what flights did
+in the last month, not a published schedule: a new timetable, a seasonal flight or a one-off is not in it. It covers US
+airlines on flights inside, into and out of the United States. There is no live status in it: gates, terminals,
+baggage claims and cancellations are not known. Other airlines still need their times entered by hand.
+
+Sources looked at and not used: OpenSky's flight history (needs an account), Alaska Airlines' developer portal (needs
+registration, terms not public), and the free tiers of AeroDataBox, Aviationstack and similar services, which are a few
+hundred requests a month and need a key.
 
 ## On-time record
 

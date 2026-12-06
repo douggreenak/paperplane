@@ -9,7 +9,6 @@ public struct ProviderID: RawRepresentable, Codable, Hashable, Sendable {
 
     public static let openSky = ProviderID(rawValue: "opensky")
     public static let adsbLol = ProviderID(rawValue: "adsb.lol")
-    public static let airplanesLive = ProviderID(rawValue: "airplanes.live")
     public static let merged = ProviderID(rawValue: "merged")
     public static let receiver = ProviderID(rawValue: "receiver")
     public static let mock = ProviderID(rawValue: "mock")
