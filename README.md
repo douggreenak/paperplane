@@ -83,6 +83,7 @@ The modules `PaperplaneCore`, `PaperplaneUI`, `PaperplaneMap`, `PaperplaneTrips`
 | [Server](Server/README.md) | Running your own server, and its [API](Server/openapi.yaml) |
 | [PERSISTENCE](docs/PERSISTENCE.md) | SwiftData schema, migrations and the CloudKit decision |
 | [PERFORMANCE](docs/PERFORMANCE.md) | Measured CPU and memory use |
+| [ANDROID](docs/ANDROID.md) | What an Android version would take |
 
 ## Requirements
 
