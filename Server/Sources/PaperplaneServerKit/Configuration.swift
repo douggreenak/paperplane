@@ -13,6 +13,8 @@ public struct Configuration: Sendable {
     public var recordInterval: TimeInterval
     public var historyDays: Int
     public var historyLimit: Int
+    /// Told when checks keep failing, and when they work again.
+    public var alertURL: URL?
 
     public struct Invalid: Error, CustomStringConvertible {
         public var description: String
@@ -48,5 +50,10 @@ public struct Configuration: Sendable {
         recordInterval = TimeInterval(try number("PAPERPLANE_RECORD_SECONDS", default: 300, in: 60...3600))
         historyDays = try number("PAPERPLANE_HISTORY_DAYS", default: 7, in: 1...365)
         historyLimit = try number("PAPERPLANE_HISTORY_MB", default: 500, in: 1...100_000) * 1_000_000
+        if let raw = environment["PAPERPLANE_ALERT_URL"], !raw.isEmpty {
+            guard let url = URL(string: raw), ["http", "https"].contains(url.scheme?.lowercased()), url.host() != nil
+            else { throw Invalid(description: "PAPERPLANE_ALERT_URL must be an http or https address") }
+            alertURL = url
+        }
     }
 }

@@ -37,14 +37,18 @@ bookings can be read in transit. Apple's networking rules may also block plain H
 | `PAPERPLANE_RECORD_SECONDS` | `300` | How often the area is recorded, 60 to 3600 |
 | `PAPERPLANE_HISTORY_DAYS` | `7` | How long area traffic is kept |
 | `PAPERPLANE_HISTORY_MB` | `500` | Size limit; the oldest traffic goes first |
+| `PAPERPLANE_ALERT_URL` | none | Where to post an alert when checks keep failing |
 | `PAPERPLANE_RECEIVER` | none | Address of your own ADS-B receiver, preferred over the public feeds |
 | `PAPERPLANE_DEMO` | off | `1` uses made-up traffic |
 
 ## Looking after it
 
 - `GET /health` answers without a token. `GET /v1/status` and `/v1/metrics` need it; `metrics` is one number per line
-  for whatever monitor you use. Nothing alerts you by itself.
-- Logs go to standard output.
+  for whatever monitor you use.
+- With `PAPERPLANE_ALERT_URL` set, `{"text": "…"}` is posted there once checks have failed for fifteen minutes, and
+  again when they work. A server that has stopped can't say so: watch `/health` from elsewhere for that.
+- Logs go to standard error: starting, trouble and recovery.
+- Area traffic is kept in full for a day, then thinned to one picture every fifteen minutes.
 - `data/state.json` holds flights, events and links. A copy is made each day in `data/backups`, and fourteen are kept.
   They are on the same disk, so copy the data folder elsewhere too.
 - To restore, stop the server, run `paperplane-server restore data/backups/state-<day>.json` and start it again.

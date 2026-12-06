@@ -172,7 +172,8 @@ public enum Launch {
             provider: isDemo ? MockProvider() : MergedProvider(feeds),
             directory: isDemo ? MockRouteDirectory() : ADSBDBDirectory(),
             info: isDemo ? MockAirportInfo() : PublicAirportInfo(),
-            recordRegion: configuration.recordRegion, recordInterval: configuration.recordInterval)
+            recordRegion: configuration.recordRegion, recordInterval: configuration.recordInterval,
+            alerts: configuration.alertURL.map { AlertWebhook(url: $0) })
 
         let token: String
         if let given = configuration.token {
@@ -181,11 +182,12 @@ public enum Launch {
             let kept = try Secret.token(in: configuration.dataDirectory)
             token = kept.token
             // The token itself stays out of the logs.
-            print("The access token is in \(kept.file.path)")
+            Log.write("The access token is in \(kept.file.path)")
         }
         let server = Server(
             store: store, history: history, poller: poller, token: token,
             recordsTraffic: configuration.recordRegion != nil)
+        Log.write("Listening on \(configuration.host):\(configuration.port)")
         let polling = Task { await poller.run() }
         defer { polling.cancel() }
         try await server.application(host: configuration.host, port: configuration.port).runService()

@@ -13,14 +13,20 @@ public actor Poller {
     private let recordInterval: TimeInterval
     private var recorded: Date?
     private var maintained: Date?
+    private let alerts: AlertWebhook?
+    private var health = Health()
+    /// What happened in the round under way.
+    private var problem: String?
+    private var succeeded = false
     public private(set) var lastCheck: Date?
     public private(set) var lastError: String?
 
     public init(
         store: Store, history: History, provider: any FlightDataProvider, directory: any RouteDirectory,
         info: any AirportInfoSource, airports: AirportDatabase = .bundled, recordRegion: BoundingBox? = nil,
-        recordInterval: TimeInterval = 300
+        recordInterval: TimeInterval = 300, alerts: AlertWebhook? = nil
     ) {
+        self.alerts = alerts
         self.store = store
         self.history = history
         self.provider = provider
@@ -52,6 +58,8 @@ public actor Poller {
 
     /// Does whatever is due. Call it every half minute or so.
     public func tick(now: Date) async {
+        problem = nil
+        succeeded = false
         for (id, synced, before) in await store.liveFlights() {
             let flight = synced.flight
             var watch = before
@@ -79,12 +87,11 @@ public actor Poller {
                             number: flight.number, predicted: watch.forecast?.delay, observed: delay, time: now)
                     }
                     if let state { try await history.record(state, flight: id) }
-                    lastCheck = now
-                    lastError = nil
+                    worked(now)
                 } catch {
                     // Wait the usual time before trying again, so that a failing feed isn't hammered.
                     watch.checked = now
-                    lastError = "\(flight.number): \(error)"
+                    failed("\(flight.number): \(error)")
                 }
                 changed = true
             }
@@ -93,13 +100,29 @@ public actor Poller {
                 do {
                     try await store.record(watch, events: events, outcome: outcome, for: id, checking: synced)
                 } catch {
-                    lastError = "Saving: \(error)"
+                    failed("Saving: \(error)")
                 }
             }
         }
         await checkConnections(now: now)
         await recordTraffic(now: now)
         await maintain(now: now)
+        // A round with nothing to do says nothing either way.
+        guard problem != nil || succeeded else { return }
+        if problem == nil { lastError = nil }
+        if let message = health.note(problem: problem, now: now) {
+            await alerts?.send(message)
+        }
+    }
+
+    private func worked(_ now: Date) {
+        succeeded = true
+        lastCheck = now
+    }
+
+    private func failed(_ message: String) {
+        problem = message
+        lastError = message
     }
 
     private func predict(_ flight: Flight, id: UUID, watch: inout Watch, now: Date) async -> [ServerEvent] {
@@ -184,7 +207,7 @@ public actor Poller {
             do {
                 try await store.record(watch, events: [event], outcome: nil, for: entry.id, checking: entry.flight)
             } catch {
-                lastError = "Saving: \(error)"
+                failed("Saving: \(error)")
             }
         }
     }
@@ -197,9 +220,9 @@ public actor Poller {
         do {
             let snapshot = try await provider.snapshot(in: region)
             try await history.record(HistoryFrame(time: now, aircraft: snapshot.aircraft.map(HistoryAircraft.init)))
-            lastCheck = now
+            worked(now)
         } catch {
-            lastError = "Recording traffic: \(error)"
+            failed("Recording traffic: \(error)")
         }
     }
 
@@ -210,7 +233,7 @@ public actor Poller {
         do {
             try await store.backUp(now: now)
         } catch {
-            lastError = "Backup: \(error)"
+            failed("Backup: \(error)")
         }
     }
 

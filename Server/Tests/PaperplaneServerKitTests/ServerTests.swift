@@ -234,12 +234,45 @@ func scratch() -> URL {
         #expect(await history.size() == 0)
     }
 
+    @Test func oldTrafficIsThinnedToAFrameEachQuarterHour() async throws {
+        let history = try History(directory: scratch(), days: 7, limit: 1_000_000)
+        for minute in 0..<60 {
+            try await history.record(
+                HistoryFrame(time: departure.addingTimeInterval(Double(minute) * 60), aircraft: []))
+        }
+        let end = departure.addingTimeInterval(3600)
+        await history.prune(now: end)
+        #expect(await history.frames(from: departure, to: end, in: .world).frames.count == 60)
+        await history.prune(now: end.addingTimeInterval(2 * 86_400))
+        let thinned = await history.frames(from: departure, to: end, in: .world).frames
+        #expect((4...6).contains(thinned.count))
+        #expect(thinned.first?.time == departure)
+    }
+
+    @Test func lastingTroubleIsReportedOnceAndThenItsEnd() {
+        var health = Health()
+        func after(_ minutes: Double, _ problem: String?) -> String? {
+            health.note(problem: problem, now: departure.addingTimeInterval(minutes * 60))
+        }
+        #expect(after(0, "down") == nil)
+        #expect(after(5, "down") == nil)
+        #expect(after(16, "down")?.contains("16 minutes") == true)
+        #expect(after(30, "down") == nil)
+        #expect(after(31, nil) == "Paperplane server is working again.")
+        // Trouble that passes quickly is never mentioned.
+        #expect(after(40, "down") == nil)
+        #expect(after(41, nil) == nil)
+    }
+
     @Test func settingsAreChecked() throws {
         let good = try Configuration(environment: ["PAPERPLANE_RECORD": "58,-155,64,-145", "PAPERPLANE_PORT": "9000"])
         #expect(good.port == 9000)
         #expect(good.recordRegion?.north == 64)
         #expect(good.host == "127.0.0.1")
-        for bad in [["PAPERPLANE_TOKEN": "short"], ["PAPERPLANE_RECORD": "1,2,3"], ["PAPERPLANE_RECORD_SECONDS": "5"]] {
+        for bad in [
+            ["PAPERPLANE_TOKEN": "short"], ["PAPERPLANE_RECORD": "1,2,3"], ["PAPERPLANE_RECORD_SECONDS": "5"],
+            ["PAPERPLANE_ALERT_URL": "mailto:someone"],
+        ] {
             #expect(throws: Configuration.Invalid.self) { try Configuration(environment: bad) }
         }
     }

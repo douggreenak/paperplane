@@ -6,6 +6,10 @@ public actor History {
     static let framesPerAnswer = 120
     public static let longestQuery: TimeInterval = 48 * 3600
     static let flightDays = 400
+    /// Area traffic older than this is thinned, which keeps a week of it small.
+    static let fullDetail: TimeInterval = 86_400
+    static let thinnedInterval: TimeInterval = 900
+    private var compacted: Set<Int> = []
 
     private let traffic: URL
     private let flights: URL
@@ -103,18 +107,42 @@ public actor History {
         (files(traffic) + files(flights)).reduce(0) { $0 + $1.size }
     }
 
-    /// Removes what is past its keeping time, then the oldest traffic while over the size limit.
+    /// Keeps one frame in each quarter hour of an old hour's traffic.
+    private func compact(_ file: URL) throws {
+        var slots: Set<Int> = []
+        let frames = lines(file, as: HistoryFrame.self)
+        let kept = frames.filter {
+            slots.insert(Int($0.time.timeIntervalSince1970 / Self.thinnedInterval)).inserted
+        }
+        guard kept.count < frames.count else { return }
+        let encoder = ServerAPI.encoder()
+        var data = Data()
+        for frame in kept {
+            data += try encoder.encode(frame)
+            data.append(0x0A)
+        }
+        try data.write(to: file, options: .atomic)
+    }
+
+    /// Removes what is past its keeping time, thins what is more than a day old, then removes the oldest traffic while
+    /// over the size limit.
     public func prune(now: Date) {
         let manager = FileManager.default
         let oldest = Self.hour(now.addingTimeInterval(-retention))
+        let detailed = Self.hour(now.addingTimeInterval(-Self.fullDetail))
         var kept: [(hour: Int, url: URL, size: Int)] = []
         for file in files(traffic) {
             guard let hour = Int(file.url.deletingPathExtension().lastPathComponent) else { continue }
             if hour < oldest {
                 try? manager.removeItem(at: file.url)
-            } else {
-                kept.append((hour, file.url, file.size))
+                continue
             }
+            // An hour is only thinned once; failing, it is left whole and tried again.
+            if hour < detailed && !compacted.contains(hour) && (try? compact(file.url)) != nil {
+                compacted.insert(hour)
+            }
+            let size = (try? file.url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? file.size
+            kept.append((hour, file.url, size))
         }
         for file in files(flights) where now.timeIntervalSince(file.changed) > TimeInterval(Self.flightDays) * 86_400 {
             try? manager.removeItem(at: file.url)
