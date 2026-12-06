@@ -48,6 +48,9 @@ flight without opening the app (an arrival time left out is estimated from the d
 Search finds airlines by name or code, and flights written either way (`AS65` or `Alaska 65`). Airline pages show codes
 and hubs from Wikidata, the airline's aircraft in the air when asked, and your own record with it. There are no logos.
 
+A flight, an airline or an airport shows its on-time record from US Department of Transportation figures for the past year.
+That covers US airlines flying inside, into or out of the United States, and nothing elsewhere.
+
 The map has weather layers (NOAA radar for the United States, satellite clouds worldwide, lightning for the Americas
 and the Pacific, SIGMETs and airport weather) and FAA airspace, control boundaries and airways. Radar, clouds and
 lightning are drawn as coarse squares, because the system map can't lay a picture over the ground.

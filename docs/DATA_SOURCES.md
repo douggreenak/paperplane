@@ -71,8 +71,18 @@ vary. The Wikidata query service was limiting requests to one a minute that day.
 
 Airline logos are not shown. They are trademarks and mostly not freely licensed, and no source with clear terms has
 been chosen. An airline page's list of aircraft in the air asks the feeds for all traffic (4 OpenSky credits) only when
-tapped, and counts callsigns, so it is not a fleet list. There is no on-time data for airlines; the only punctuality
-shown is for the user's own flights.
+tapped, and counts callsigns, so it is not a fleet list.
+
+## On-time record
+
+| Source | Used for | Notes |
+|---|---|---|
+| US Department of Transportation, on-time performance (Marketing Carrier) | Arrival and departure punctuality and cancellations for a flight number on a route, an airline and an airport | Public domain. A year of monthly files is boiled down by `scripts/build_ontime.py` into a bundled table of about 0.8 MB |
+
+It covers flights of US airlines inside, into and out of the United States for the twelve months it names, and says
+nothing of other airlines or routes. A flight number counts only if it ran 100 times in the period, so a route's total
+leaves out its rarer numbers. "Late" is the DOT's 15 minutes after schedule. The table is a snapshot: it is rebuilt by
+downloading newer files, not by the app. Besides this, the app shows punctuality for the user's own flights.
 
 ## Other traffic
 

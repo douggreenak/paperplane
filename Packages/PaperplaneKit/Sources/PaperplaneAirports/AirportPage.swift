@@ -33,6 +33,7 @@ public struct AirportPage: View {
         Form {
             overview
             if airport.hasFAAStatus { statusSection }
+            if let code = airport.iata { AirportOnTimeSection(code: code) }
             weatherSection
             forecastSection
             trafficSection

@@ -56,6 +56,7 @@ public struct AirlinePage<HubRow: View, Extra: View>: View {
                 }
             }
             extra
+            if let code = airline.iata { AirlineOnTimeSection(carrier: code) }
             if let icao = airline.icao {
                 airborne(icao)
             }

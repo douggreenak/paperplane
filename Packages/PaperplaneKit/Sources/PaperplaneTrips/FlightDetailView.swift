@@ -44,6 +44,7 @@ struct FlightDetailView: View {
                     InboundSection(flight: flight, tracker: services.tracker, units: units)
                 }
                 ConnectionSection(flightID: id)
+                FlightOnTimeSection(flight: flight)
                 ServerFlightSection(flight: flight).id(flight.id)
                 timelineSection(flight, now: now)
                 detailsSection(flight)
