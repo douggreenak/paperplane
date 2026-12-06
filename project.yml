@@ -27,6 +27,8 @@ targets:
         destinationFilters: [iOS]
       - target: PaperplaneWatch
         destinationFilters: [iOS]
+      - target: PaperplaneMessages
+        destinationFilters: [iOS]
     info:
       path: App/Info.plist
       properties:
@@ -97,6 +99,32 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.douggreenak.paperplane.widgets
+        SWIFT_VERSION: "6.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_IDENTITY: "-"
+  PaperplaneMessages:
+    type: app-extension.messages
+    platform: iOS
+    sources: [Messages]
+    dependencies:
+      - package: PaperplaneKit
+        product: PaperplaneCore
+    info:
+      path: Messages/Info.plist
+      properties:
+        CFBundleDisplayName: Paperplane
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.message-payload-provider
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).MessagesViewController
+    entitlements:
+      path: Messages/Messages.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.douggreenak.paperplane]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.douggreenak.paperplane.messages
         SWIFT_VERSION: "6.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_IDENTITY: "-"

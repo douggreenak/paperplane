@@ -13,3 +13,5 @@ Watch/Info.plist
 Watch/Watch.entitlements
 WatchWidgets/Info.plist
 WatchWidgets/WatchWidgets.entitlements
+Messages/Info.plist
+Messages/Messages.entitlements

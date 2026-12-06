@@ -113,6 +113,7 @@ struct FlightDetailView: View {
                 if !stacked { Spacer() }
                 VStack(alignment: stacked ? .leading : .center) {
                     Image(systemName: stacked ? "arrow.down" : "airplane").foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
                     if let duration = flight.duration {
                         Text(FlightFormat.duration(duration)).font(.caption)
                     }

@@ -73,6 +73,11 @@ public struct GlanceFlight: Codable, Hashable, Sendable, Identifiable {
         return date.formatted(style)
     }
 
+    /// Flights not yet over or cancelled, soonest first.
+    public static func upcoming(in flights: [GlanceFlight], at now: Date) -> [GlanceFlight] {
+        flights.filter { !$0.isCancelled && $0.arrival > now }.sorted { $0.departure < $1.departure }
+    }
+
     /// The flight in progress, or else the soonest one still to come.
     public static func next(in flights: [GlanceFlight], at now: Date) -> GlanceFlight? {
         flights.filter { !$0.isCancelled && $0.arrival > now }.min { $0.departure < $1.departure }

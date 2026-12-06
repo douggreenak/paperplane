@@ -36,6 +36,9 @@ struct PlaybackBar: View {
                         in: 0...Double(times.count - 1)
                     )
                     .accessibilityLabel("Time")
+                    .accessibilityValue(
+                        times.indices.contains(index)
+                            ? times[index].formatted(.dateTime.weekday().month().day().hour().minute()) : "")
                 }
             }
         }

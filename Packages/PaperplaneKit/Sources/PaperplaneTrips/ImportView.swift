@@ -74,6 +74,7 @@ struct ImportView: View {
             Spacer()
             if finished.contains(c.id) {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.onTime)
+                    .accessibilityLabel("Added")
             } else if row.state == .needsTimes || row.state == .needsAttention {
                 Button("Review") { editing = c }.buttonStyle(.bordered)
             }

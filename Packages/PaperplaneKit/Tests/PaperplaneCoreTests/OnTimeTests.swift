@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import PaperplaneCore
@@ -57,5 +58,28 @@ import Testing
         #expect(database.period != nil)
         #expect(database.airline("DL")?.onTimeShare != nil)
         #expect(database.departures(from: "ATL")?.departedOnTimeShare != nil)
+    }
+}
+
+@Suite struct MessageTextTests {
+    @Test func aFlightReadsAsACardAndAsText() throws {
+        let leaves = Date(timeIntervalSince1970: 1_800_000_000)
+        let airports = AirportDatabase.bundled
+        var flight = Flight(
+            number: "AS65",
+            origin: FlightEndpoint(airport: airports.airport(code: "ANC")!, times: FlightTimes(scheduled: leaves)),
+            destination: FlightEndpoint(
+                airport: airports.airport(code: "SEA")!,
+                times: FlightTimes(scheduled: leaves.addingTimeInterval(12_000))))
+        flight.origin.gate = "C3"
+        let glance = try #require(GlanceFlight(flight))
+        #expect(glance.messageCaption == "AS65 ANC → SEA")
+        #expect(glance.messageStatus(at: leaves.addingTimeInterval(600)) == "In flight, gate C3")
+        let text = glance.messageText(at: leaves.addingTimeInterval(600))
+        #expect(text.hasPrefix("AS65 ANC → SEA. In flight, gate C3. Departs "))
+        #expect(text.contains("Arrives"))
+        let later = GlanceFlight.upcoming(in: [glance], at: leaves.addingTimeInterval(86_400))
+        #expect(later.isEmpty)
+        #expect(GlanceFlight.upcoming(in: [glance], at: leaves).count == 1)
     }
 }

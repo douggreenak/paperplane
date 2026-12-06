@@ -12,8 +12,11 @@ let package = Package(
         .library(name: "PaperplaneAirports", targets: ["PaperplaneAirports"]),
     ],
     targets: [
-        .target(name: "PaperplaneCore", resources: [
-                .copy("Resources/airlines.tsv"), .copy("Resources/airports.tsv"), .copy("Resources/ontime.tsv"), .copy("Resources/runways.tsv"),
+        .target(
+            name: "PaperplaneCore",
+            resources: [
+                .copy("Resources/airlines.tsv"), .copy("Resources/airports.tsv"), .copy("Resources/ontime.tsv"),
+                .copy("Resources/runways.tsv"),
             ]),
         .target(name: "PaperplaneUI", dependencies: ["PaperplaneCore"]),
         .target(name: "PaperplaneMap", dependencies: ["PaperplaneCore", "PaperplaneUI"]),

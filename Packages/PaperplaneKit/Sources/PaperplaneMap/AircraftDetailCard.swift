@@ -104,6 +104,7 @@ struct AircraftDetailCard: View {
                 HStack {
                     Text(code(route.origin)).font(Typography.flightNumber)
                     Image(systemName: "arrow.right").foregroundStyle(.secondary)
+                        .accessibilityLabel("to")
                     Text(code(route.destination)).font(Typography.flightNumber)
                 }
                 .lineLimit(1)

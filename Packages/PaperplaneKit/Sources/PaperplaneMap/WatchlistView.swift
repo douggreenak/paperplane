@@ -59,6 +59,7 @@ struct WatchlistView: View {
                     Text(state.onGround ? "On the ground" : "Airborne").font(.caption).foregroundStyle(.secondary)
                 } else {
                     Image(systemName: "location.magnifyingglass").foregroundStyle(.secondary)
+                        .accessibilityLabel("Not on the map")
                 }
             }
             .contentShape(.rect)
