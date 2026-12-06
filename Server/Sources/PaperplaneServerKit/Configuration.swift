@@ -13,6 +13,8 @@ public struct Configuration: Sendable {
     public var recordInterval: TimeInterval
     public var historyDays: Int
     public var historyLimit: Int
+    /// The `aircraft.json` of the owner's own receiver, preferred over the public feeds.
+    public var receiverURL: URL?
     /// Told when checks keep failing, and when they work again.
     public var alertURL: URL?
 
@@ -50,6 +52,12 @@ public struct Configuration: Sendable {
         recordInterval = TimeInterval(try number("PAPERPLANE_RECORD_SECONDS", default: 300, in: 60...3600))
         historyDays = try number("PAPERPLANE_HISTORY_DAYS", default: 7, in: 1...365)
         historyLimit = try number("PAPERPLANE_HISTORY_MB", default: 500, in: 1...100_000) * 1_000_000
+        if let raw = environment["PAPERPLANE_RECEIVER"], !raw.isEmpty {
+            guard let url = LocalReceiverProvider.url(from: raw) else {
+                throw Invalid(description: "PAPERPLANE_RECEIVER must be a receiver's host or aircraft.json address")
+            }
+            receiverURL = url
+        }
         if let raw = environment["PAPERPLANE_ALERT_URL"], !raw.isEmpty {
             guard let url = URL(string: raw), ["http", "https"].contains(url.scheme?.lowercased()), url.host() != nil
             else { throw Invalid(description: "PAPERPLANE_ALERT_URL must be an http or https address") }

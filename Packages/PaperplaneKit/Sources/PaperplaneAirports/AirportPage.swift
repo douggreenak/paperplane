@@ -221,7 +221,7 @@ public struct AirportPage: View {
     }
 
     private var trafficSection: some View {
-        Section("Aircraft within 30 nm") {
+        Section("Aircraft within \(units.distance(meters: Self.trafficRadius))") {
             switch traffic {
             case nil:
                 // Loaded on request because it spends from the feeds' daily limits.

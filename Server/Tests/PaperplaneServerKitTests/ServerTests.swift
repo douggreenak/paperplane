@@ -272,6 +272,7 @@ func scratch() -> URL {
         for bad in [
             ["PAPERPLANE_TOKEN": "short"], ["PAPERPLANE_RECORD": "1,2,3"], ["PAPERPLANE_RECORD_SECONDS": "5"],
             ["PAPERPLANE_ALERT_URL": "mailto:someone"],
+            ["PAPERPLANE_RECEIVER": "not an address"],
         ] {
             #expect(throws: Configuration.Invalid.self) { try Configuration(environment: bad) }
         }

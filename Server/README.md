@@ -38,8 +38,15 @@ bookings can be read in transit. Apple's networking rules may also block plain H
 | `PAPERPLANE_HISTORY_DAYS` | `7` | How long area traffic is kept |
 | `PAPERPLANE_HISTORY_MB` | `500` | Size limit; the oldest traffic goes first |
 | `PAPERPLANE_ALERT_URL` | none | Where to post an alert when checks keep failing |
-| `PAPERPLANE_RECEIVER` | none | Address of your own ADS-B receiver, preferred over the public feeds |
+| `PAPERPLANE_RECEIVER` | none | Your own ADS-B receiver (see below) |
 | `PAPERPLANE_DEMO` | off | `1` uses made-up traffic |
+
+## Your own receiver
+
+With a home RTL-SDR receiver running readsb, dump1090 or tar1090, set `PAPERPLANE_RECEIVER` to its host (such as
+`pi.local:8080`) or to the full address of its `aircraft.json`. The server then takes what it hears alongside the
+public feeds, both for followed flights and for the recorded area. It reads from the receiver; nothing is sent on to
+any public network. To share your receiver with those, use their own feeder software.
 
 ## Looking after it
 

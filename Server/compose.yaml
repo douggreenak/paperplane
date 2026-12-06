@@ -16,5 +16,6 @@ services:
       # south,west,north,east of an area to record for playback; empty records none.
       PAPERPLANE_RECORD: ${PAPERPLANE_RECORD:-}
       PAPERPLANE_ALERT_URL: ${PAPERPLANE_ALERT_URL:-}
+      PAPERPLANE_RECEIVER: ${PAPERPLANE_RECEIVER:-}
 volumes:
   paperplane-data:

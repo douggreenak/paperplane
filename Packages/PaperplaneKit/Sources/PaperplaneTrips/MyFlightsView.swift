@@ -131,16 +131,22 @@ public struct MyFlightsView: View {
 }
 
 struct FlightRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let item: FlightItem
     let now: Date
 
     var body: some View {
         let flight = item.flight
         VStack(alignment: .leading, spacing: Spacing.xSmall) {
-            HStack {
+            // At the largest sizes a badge beside the route leaves neither room for a word.
+            let header =
+                typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.xSmall))
+                : AnyLayout(HStackLayout())
+            header {
                 Text("\(flight.origin.airport.code) → \(flight.destination.airport.code)")
                     .font(.headline)
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 StatusBadge(flight.expectedStatus(at: now))
             }
             if let departure = flight.departureTime {

@@ -164,7 +164,7 @@ public enum Launch {
 
         let isDemo = environment["PAPERPLANE_DEMO"] == "1"
         var feeds: [any FlightDataProvider] = [ReadsbProvider.adsbLol(), OpenSkyProvider()]
-        if let url = LocalReceiverProvider.url(from: environment["PAPERPLANE_RECEIVER"] ?? "") {
+        if let url = configuration.receiverURL {
             feeds.insert(LocalReceiverProvider(url: url), at: 0)
         }
         let poller = Poller(
