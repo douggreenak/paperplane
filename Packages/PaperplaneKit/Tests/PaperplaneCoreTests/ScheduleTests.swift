@@ -111,3 +111,23 @@ import Testing
         #expect(next[2].departure > next[1].departure)
     }
 }
+
+@Suite struct ArrivalBoardTests {
+    @Test func landingsIncludeFlightsThatLeftTheDayBefore() throws {
+        let seattle = AirportDatabase.bundled.airport(code: "SEA")!
+        let schedule = ScheduleDatabase(
+            tsv: """
+                AS\t1\tANC\tSEA\t2330\t215\t1234567\t30
+                AS\t2\tPDX\tSEA\t1000\t60\t1234567\t30
+                """)
+        let zone = try #require(seattle.timeZone)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        // 03:30 in Seattle: AS1 left Anchorage at 23:30 the day before and lands at 04:05 Seattle time.
+        let now = try #require(calendar.date(from: DateComponents(year: 2027, month: 1, day: 13, hour: 3, minute: 30)))
+        let next = schedule.upcomingArrivals(at: seattle, after: now)
+        #expect(next.map(\.flight.number) == [1, 2])
+        let first = calendar.dateComponents([.hour, .minute], from: next[0].arrival)
+        #expect(first.hour == 4 && first.minute == 5)
+    }
+}

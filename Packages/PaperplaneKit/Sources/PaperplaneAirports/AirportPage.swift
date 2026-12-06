@@ -20,6 +20,7 @@ public struct AirportPage: View {
     @State private var taf = Loaded<Taf?>.loading
     @State private var notices = Loaded<[AirportNotice]>.loading
     @State private var traffic: Loaded<[AircraftState]>?
+    @State private var showsArrivals = false
 
     private static let trafficRadius = 30 * UnitConversion.metersPerNauticalMile
 
@@ -112,31 +113,46 @@ public struct AirportPage: View {
         return date.formatted(style)
     }
 
-    /// What usually leaves next. It says nothing of delays, cancellations or gates.
+    /// What usually leaves or lands next. It says nothing of delays, cancellations or gates.
     @ViewBuilder
     private var usualDepartures: some View {
-        let next = ScheduleDatabase.bundled.upcomingDepartures(from: airport, after: .now, limit: 8)
-        if !next.isEmpty, let zone = airport.timeZone {
+        let schedule = ScheduleDatabase.bundled
+        let departures = schedule.upcomingDepartures(from: airport, after: .now, limit: 8).map {
+            (id: $0.flight.id, flight: $0.flight, time: $0.departure, other: $0.flight.destination)
+        }
+        let arrivals = schedule.upcomingArrivals(at: airport, after: .now, airports: services.airports, limit: 8).map {
+            (id: $0.flight.id, flight: $0.flight, time: $0.arrival, other: $0.flight.origin)
+        }
+        let rows = showsArrivals ? arrivals : departures
+        if let zone = airport.timeZone, !departures.isEmpty || !arrivals.isEmpty {
             Section {
-                ForEach(next, id: \.flight.id) { item in
+                Picker("Board", selection: $showsArrivals) {
+                    Text("Departures").tag(false)
+                    Text("Arrivals").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                ForEach(rows, id: \.id) { item in
                     LabeledContent {
-                        Text(
-                            item.departure.formatted(Date.FormatStyle(timeZone: zone).hour().minute()))
+                        Text(item.time.formatted(Date.FormatStyle(timeZone: zone).hour().minute()))
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("\(item.flight.designator) to \(item.flight.destination)")
-                            if let city = services.airports.airport(code: item.flight.destination)?.city {
+                            Text("\(item.flight.designator) \(showsArrivals ? "from" : "to") \(item.other)")
+                            if let city = services.airports.airport(code: item.other)?.city {
                                 Text(city).font(.caption).foregroundStyle(.secondary)
                             }
                         }
                     }
                     .accessibilityElement(children: .combine)
                 }
+                if rows.isEmpty {
+                    Text("Nothing more in the next day.").foregroundStyle(.secondary)
+                }
             } header: {
-                Text("Usual departures")
+                Text("Usual \(showsArrivals ? "arrivals" : "departures")")
             } footer: {
                 Text(
-                    "US airlines' usual schedules from the month to \(ScheduleDatabase.bundled.period?.lastMonth ?? "recently") "
+                    "US airlines' usual schedules from the month to \(schedule.period?.lastMonth ?? "recently") "
                         + "(US Department of Transportation). This is not live: flights may be late, changed or cancelled."
                 )
             }

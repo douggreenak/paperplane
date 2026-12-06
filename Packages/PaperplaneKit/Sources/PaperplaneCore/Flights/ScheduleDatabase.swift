@@ -62,6 +62,7 @@ public struct ScheduleDatabase: Sendable {
     private var byNumber: [String: [ScheduledFlight]] = [:]
     private var byRoute: [String: [ScheduledFlight]] = [:]
     private var byOrigin: [String: [ScheduledFlight]] = [:]
+    private var byDestination: [String: [ScheduledFlight]] = [:]
 
     public static let bundled: ScheduleDatabase = {
         guard let url = Bundle.module.url(forResource: "schedule", withExtension: "tsv"),
@@ -89,6 +90,7 @@ public struct ScheduleDatabase: Sendable {
             byNumber["\(f[0])\(number)", default: []].append(flight)
             byRoute[f[2] + f[3], default: []].append(flight)
             byOrigin[f[2], default: []].append(flight)
+            byDestination[f[3], default: []].append(flight)
         }
         for key in byNumber.keys { byNumber[key]?.sort { $0.departureMinute < $1.departureMinute } }
         for key in byRoute.keys { byRoute[key]?.sort { $0.departureMinute < $1.departureMinute } }
@@ -103,6 +105,11 @@ public struct ScheduleDatabase: Sendable {
     /// Every flight on a route, by time of day.
     public func flights(from origin: String, to destination: String) -> [ScheduledFlight] {
         byRoute[origin.uppercased() + destination.uppercased()] ?? []
+    }
+
+    /// Every flight arriving at an airport. Its time of day is that of the departure, at the other end.
+    public func arrivals(at destination: String) -> [ScheduledFlight] {
+        byDestination[destination.uppercased()] ?? []
     }
 
     /// Every flight leaving an airport, by time of day.
@@ -137,5 +144,36 @@ extension ScheduleDatabase {
             }
         }
         return Array(found.sorted { $0.departure < $1.departure }.prefix(limit))
+    }
+}
+
+extension ScheduleDatabase {
+    /// The next flights to land at an airport by their usual schedules, with the instant each would land.
+    public func upcomingArrivals(
+        at airport: Airport, after now: Date, airports: AirportDatabase = .bundled, limit: Int = 10
+    ) -> [(flight: ScheduledFlight, arrival: Date)] {
+        guard let code = airport.iata else { return [] }
+        var found: [(flight: ScheduledFlight, arrival: Date)] = []
+        for flight in arrivals(at: code) {
+            guard let zone = airports.airport(code: flight.origin)?.timeZone else { continue }
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = zone
+            // The departure day may be the day before the landing.
+            for offset in -1...1 {
+                guard
+                    let day = calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: now)),
+                    let weekday = Optional(calendar.component(.weekday, from: day)),
+                    flight.runs(onWeekday: (weekday + 5) % 7 + 1)
+                else { continue }
+                let parts = calendar.dateComponents([.year, .month, .day], from: day)
+                if let year = parts.year, let month = parts.month, let date = parts.day,
+                    let times = flight.instants(year: year, month: month, day: date, originZone: zone),
+                    times.arrival >= now, times.arrival < now.addingTimeInterval(24 * 3600)
+                {
+                    found.append((flight, times.arrival))
+                }
+            }
+        }
+        return Array(found.sorted { $0.arrival < $1.arrival }.prefix(limit))
     }
 }
