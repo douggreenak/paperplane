@@ -156,10 +156,21 @@ public final class LiveMapModel {
         let callsign = state.callsign
         async let foundRoute = lookUpRoute(callsign)
         async let foundHistory = try? provider.track(of: selection)
-        let (route, history) = await (foundRoute, foundHistory)
+        let (found, history) = await (foundRoute, foundHistory)
         guard self.selection == selection, !Task.isCancelled else { return }
-        self.route = route
+        self.route = Self.checked(found, at: state.coordinate)
         self.history = history
+    }
+
+    /// The listed route only when this aircraft could be flying it. Otherwise the right leg of the flight number
+    /// from the usual schedules, or nothing, since a wrong route is worse than none.
+    static func checked(_ route: FlightRoute?, at position: Coordinate) -> FlightRoute? {
+        guard let route else { return nil }
+        if route.isPlausible(for: position) { return route }
+        guard let number = route.flightNumber, var leg = ScheduleDatabase.bundled.leg(of: number, at: position)
+        else { return nil }
+        leg.airline = route.airline
+        return leg
     }
 
     private func lookUpRoute(_ callsign: String?) async -> FlightRoute? {

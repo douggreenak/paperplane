@@ -14,6 +14,14 @@ struct AircraftDetailCard: View {
     var body: some View {
         GlassCard {
             VStack(alignment: .leading, spacing: Spacing.medium) {
+                // A swipe up, or a tap, opens everything else known about the flight.
+                Capsule()
+                    .fill(.secondary.opacity(0.5))
+                    .frame(width: 36, height: 5)
+                    .frame(maxWidth: .infinity)
+                    .contentShape(.rect)
+                    .onTapGesture { showsAbout = true }
+                    .accessibilityHidden(true)
                 header
                 if typeSize.isAccessibilitySize {
                     // Large text doesn't fit above the tab bar, and some of the map should stay in view.
@@ -27,7 +35,18 @@ struct AircraftDetailCard: View {
         .frame(maxWidth: 440)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("aircraftCard")
-        .sheet(isPresented: $showsAbout) { AircraftAboutView(model: model, state: state) }
+        .accessibilityAction(named: "More details") { showsAbout = true }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 24).onEnded { drag in
+                if drag.translation.height < -40, abs(drag.translation.width) < abs(drag.translation.height) {
+                    showsAbout = true
+                }
+            }
+        )
+        .sheet(isPresented: $showsAbout) {
+            AircraftAboutView(model: model, state: state, units: units)
+                .presentationDetents([.medium, .large])
+        }
     }
 
     private var details: some View {

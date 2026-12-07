@@ -50,7 +50,6 @@ public struct LiveMapView: View {
     @State private var camera: MapCameraPosition
     @State private var isVisible = false
     @State private var sheet: Sheet?
-    @State private var cardHeight: CGFloat = 0
     /// The aircraft and view the camera has already jumped to.
     @State private var arrived: String?
     /// Degrees the map is rotated. Markers are drawn in screen space, so they have to allow for it.
@@ -125,11 +124,11 @@ public struct LiveMapView: View {
             } else if let state = model.selected {
                 AircraftDetailCard(model: model, state: state, units: units)
                     .padding(Spacing.medium)
-                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { cardHeight = $0 }
                     .transition(reducesMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .animation(.snappy, value: model.selection)
+        // Only the card animates. Animating the map itself made it blank while it caught up.
+        .animation(.snappy, value: model.selection == nil)
         .sheet(item: $sheet) { sheetContent($0) }
         #if os(macOS)
             .navigationTitle("Map")
@@ -309,6 +308,7 @@ public struct LiveMapView: View {
                 copy.coordinate = state.projectedCoordinate(at: date)
                 return copy
             }
+        let showsBadges = model.viewport.latitudeSpan < 4
         let items = Clustering.items(for: projected, in: model.viewport, selected: model.selection)
         let watched = Set(Watchlist(json: watchlist).items.map(\.icao24))
         return Map(position: $camera) {
@@ -336,6 +336,22 @@ public struct LiveMapView: View {
                     .stroke(Palette.aircraftSelected, lineWidth: 3)
             }
             if let route = model.route, let selected = projected.first(where: { $0.id == model.selection }) {
+                // Where it came from: from the departure airport to where the recorded path begins.
+                let began = model.selectedTrail?.points.first?.coordinate ?? selected.coordinate
+                if route.origin.coordinate.distance(to: began) > 30_000 {
+                    MapPolyline(
+                        coordinates: [
+                            CLLocationCoordinate2D(route.origin.coordinate), CLLocationCoordinate2D(began),
+                        ],
+                        contourStyle: .geodesic
+                    )
+                    .stroke(Palette.aircraftSelected.opacity(0.55), lineWidth: 2)
+                }
+                Marker(
+                    route.origin.iata ?? route.origin.name,
+                    systemImage: "airplane.departure",
+                    coordinate: CLLocationCoordinate2D(route.origin.coordinate)
+                )
                 // Estimated path still to fly.
                 MapPolyline(
                     coordinates: [
@@ -358,6 +374,7 @@ public struct LiveMapView: View {
                         AircraftMarker(
                             state: state, isSelected: state.id == model.selection,
                             isWatched: watched.contains(state.id),
+                            showsBadge: showsBadges,
                             mapHeading: mapHeading,
                             units: units
                         ) {
@@ -377,8 +394,6 @@ public struct LiveMapView: View {
             }
         }
         .mapStyle(style)
-        // Keeps the camera's centre, and so the selected aircraft, clear of the detail card.
-        .safeAreaPadding(.bottom, model.selected == nil ? 0 : cardHeight)
         .mapControls {
             MapCompass()
             MapScaleView()
@@ -488,6 +503,7 @@ private struct AircraftMarker: View {
     let state: AircraftState
     let isSelected: Bool
     let isWatched: Bool
+    let showsBadge: Bool
     let mapHeading: Double
     let units: UnitSystem
     let select: () -> Void
@@ -506,6 +522,11 @@ private struct AircraftMarker: View {
                         Circle().stroke(Palette.disrupted, lineWidth: 3).padding(6)
                     } else if isSelected {
                         Circle().stroke(.white, lineWidth: 2).shadow(color: .black.opacity(0.6), radius: 1).padding(6)
+                    }
+                }
+                .overlay(alignment: .top) {
+                    if showsBadge, let code = AirlineBadge.code(from: state.callsign) {
+                        AirlineBadge(code: code).offset(y: -4)
                     }
                 }
                 .overlay(alignment: .topTrailing) {

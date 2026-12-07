@@ -15,14 +15,49 @@ struct AircraftAboutView: View {
     @AppStorage("watchlist") private var watchlist = "[]"
     @State private var group = ""
 
-    init(model: LiveMapModel, state: AircraftState) {
+    let units: UnitSystem
+
+    init(model: LiveMapModel, state: AircraftState, units: UnitSystem = .aviation) {
         self.model = model
+        self.units = units
         _state = State(initialValue: state)
+    }
+
+    /// The flight itself: where it is going and how it is flying now.
+    @ViewBuilder
+    private var flightSection: some View {
+        Section("This flight") {
+            if let route = model.route {
+                row(
+                    "From",
+                    "\(route.origin.iata ?? route.origin.icao ?? "") · \(route.origin.city ?? route.origin.name)")
+                row(
+                    "To",
+                    "\(route.destination.iata ?? route.destination.icao ?? "") · \(route.destination.city ?? route.destination.name)"
+                )
+                row("Flight number", route.flightNumber)
+                if let position = model.selected?.coordinate {
+                    let fit = route.fit(of: position)
+                    row("Flown", units.distance(meters: max(0, min(fit.along, fit.total))))
+                    row("To go", units.distance(meters: max(0, fit.total - fit.along)))
+                }
+            } else {
+                Text("No route is known for this flight.").foregroundStyle(.secondary)
+            }
+            row("Altitude", state.onGround ? "Ground" : state.altitude.map { units.altitude(meters: $0) })
+            row("Speed", state.groundSpeed.map { units.speed(metersPerSecond: $0) })
+            row("Vertical rate", state.verticalRate.map { units.verticalRate(metersPerSecond: $0) })
+            row("Squawk", state.squawk)
+            if let trail = model.selectedTrail, trail.points.count >= 2 {
+                TrailGraph(trail: trail, units: units)
+            }
+        }
     }
 
     var body: some View {
         NavigationStack {
             Form {
+                flightSection
                 if let tail = record?.registration ?? state.aircraft.registration {
                     AircraftPhotoSection(registration: tail).id(tail)
                 }

@@ -267,3 +267,13 @@ struct RouteSearchModelTests {
         #expect(other.found.isEmpty)
     }
 }
+
+@Suite struct AirlineBadgeTests {
+    @Test func theAirlineIsTheLettersBeforeTheNumber() {
+        #expect(AirlineBadge.code(from: "ASA65") == "ASA")
+        #expect(AirlineBadge.code(from: " dal1234 ") == "DAL")
+        #expect(AirlineBadge.code(from: "N124PP") == nil)
+        #expect(AirlineBadge.code(from: "ASAB") == nil)
+        #expect(AirlineBadge.code(from: nil) == nil)
+    }
+}

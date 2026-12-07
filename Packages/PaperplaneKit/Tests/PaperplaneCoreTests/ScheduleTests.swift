@@ -131,3 +131,34 @@ import Testing
         #expect(first.hour == 4 && first.minute == 5)
     }
 }
+
+@Suite struct RouteCheckTests {
+    private let seattle = AirportDatabase.bundled.airport(code: "SEA")!
+    private let anchorage = AirportDatabase.bundled.airport(code: "ANC")!
+    private let portland = AirportDatabase.bundled.airport(code: "PDX")!
+
+    @Test func aPlaneOnTheLineFitsAndOneFarOffDoesNot() {
+        let route = FlightRoute(origin: seattle, destination: anchorage)
+        let halfway = seattle.coordinate.greatCircle(to: anchorage.coordinate, segments: 2)[1]
+        #expect(route.isPlausible(for: halfway))
+        #expect(route.fit(of: halfway).offLine < 10_000)
+        // Over Florida is nowhere near Seattle to Anchorage.
+        #expect(!route.isPlausible(for: Coordinate(latitude: 28, longitude: -81)))
+        // Behind the origin, away from the destination.
+        #expect(!route.isPlausible(for: portland.coordinate.moved(by: 600_000, bearing: 180)))
+    }
+
+    @Test func aMultiLegNumberPicksTheLegBeingFlown() {
+        let schedule = ScheduleDatabase(
+            tsv: """
+                AS\t65\tSEA\tKTN\t0705\t125\t1234567\t35
+                AS\t65\tKTN\tJNU\t0900\t40\t1234567\t35
+                """)
+        let ketchikan = AirportDatabase.bundled.airport(code: "KTN")!
+        let juneau = AirportDatabase.bundled.airport(code: "JNU")!
+        let between = ketchikan.coordinate.greatCircle(to: juneau.coordinate, segments: 2)[1]
+        let leg = schedule.leg(of: "AS65", at: between)
+        #expect(leg?.origin.iata == "KTN" && leg?.destination.iata == "JNU")
+        #expect(schedule.leg(of: "AS65", at: Coordinate(latitude: 28, longitude: -81)) == nil)
+    }
+}
