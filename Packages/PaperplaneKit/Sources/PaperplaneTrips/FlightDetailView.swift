@@ -14,6 +14,8 @@ struct FlightDetailView: View {
     private let units: UnitSystem
     @State private var isEditing = false
     @State private var confirmsDelete = false
+    /// The aircraft as last seen on a feed, which can name a tail number the flight doesn't record.
+    @State private var seen: AircraftState?
 
     init(id: UUID, services: FlightServices, units: UnitSystem) {
         self.id = id
@@ -36,10 +38,11 @@ struct FlightDetailView: View {
             let now = timeline.date
             Form {
                 Section {
-                    header(flight, now: now)
+                    hero(flight, now: now)
+                        .listRowInsets(EdgeInsets())
                 }
                 if flight.isLiveTrackable(at: now) {
-                    LiveFlightSection(flight: flight, tracker: services.tracker, units: units)
+                    LiveFlightSection(flight: flight, tracker: services.tracker, units: units) { seen = $0 }
                 } else if flight.isInboundTrackable(at: now) {
                     InboundSection(flight: flight, tracker: services.tracker, units: units)
                 }
@@ -95,44 +98,121 @@ struct FlightDetailView: View {
         return SearchTerm(flight.number).iataFlight.flatMap { AirlineDatabase.bundled.profile(code: $0.airline) }
     }
 
-    private func header(_ flight: Flight, now: Date) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.small) {
-            HStack {
-                Text(flight.airline?.name ?? "Flight").foregroundStyle(.secondary)
-                Spacer()
-                StatusBadge(flight.expectedStatus(at: now))
-            }
-            // Side by side there isn't room for large text, so the ends stack instead.
-            let stacked = textSize.isAccessibilitySize
-            let layout =
-                stacked
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.medium))
-                : AnyLayout(HStackLayout(alignment: .top))
-            layout {
-                endpoint(flight.origin, time: flight.departureTime, alignment: .leading)
-                if !stacked { Spacer() }
-                VStack(alignment: stacked ? .leading : .center) {
-                    Image(systemName: stacked ? "arrow.down" : "airplane").foregroundStyle(.secondary)
-                        .accessibilityHidden(true)
-                    if let duration = flight.duration {
-                        Text(FlightFormat.duration(duration)).font(.caption)
+    private func tail(_ flight: Flight) -> String? { flight.registration ?? seen?.aircraft.registration }
+
+    private func hero(_ flight: Flight, now: Date) -> some View {
+        let registration = tail(flight)
+        return VStack(spacing: 0) {
+            AircraftBanner(registration: registration) {
+                VStack(alignment: .leading, spacing: Spacing.xSmall) {
+                    HStack {
+                        Text(flight.airline?.name ?? "Flight").font(.subheadline.weight(.medium))
+                        Spacer()
+                        StatusBadge(flight.expectedStatus(at: now))
                     }
-                    Text(FlightFormat.distance(flight.distance, units: units))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text(flight.number).font(.system(.largeTitle, design: .rounded, weight: .bold))
+                    if let registration {
+                        Text([registration, seen?.aircraft.typeCode].compactMap { $0 }.joined(separator: " · "))
+                            .font(.subheadline)
+                    }
                 }
-                if !stacked { Spacer() }
-                endpoint(flight.destination, time: flight.arrivalTime, alignment: stacked ? .leading : .trailing)
             }
-            Text("Status is estimated from the times you entered.")
+            VStack(alignment: .leading, spacing: Spacing.medium) {
+                // Side by side there isn't room for large text, so the ends stack instead.
+                let stacked = textSize.isAccessibilitySize
+                let layout =
+                    stacked
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.medium))
+                    : AnyLayout(HStackLayout(alignment: .top))
+                layout {
+                    endpoint(flight.origin, time: flight.departureTime, alignment: .leading)
+                    if !stacked { Spacer() }
+                    endpoint(flight.destination, time: flight.arrivalTime, alignment: stacked ? .leading : .trailing)
+                }
+                let progress = progress(of: flight, now: now)
+                FlightProgressBar(
+                    origin: flight.origin.airport.code, destination: flight.destination.airport.code,
+                    fraction: progress.fraction, flown: progress.flown, remaining: progress.remaining,
+                    caption: progress.caption, showsCodes: false)
+                facts(flight)
+                Text(
+                    seen == nil
+                        ? "Status is estimated from the times you entered." : "Position is from the live flight feeds."
+                )
                 .font(.caption2)
                 .foregroundStyle(.secondary)
+            }
+            .padding(Spacing.medium)
         }
+    }
+
+    /// Where the flight is along its line, from a live position when there is one and from the clock otherwise.
+    private func progress(of flight: Flight, now: Date) -> (
+        fraction: Double, flown: String?, remaining: String?, caption: String?
+    ) {
+        if let seen, flight.isLiveTrackable(at: now) {
+            let live = FlightProgress(flight: flight, state: seen, now: now)
+            let left = live.estimatedArrival.map { FlightFormat.duration(max(0, $0.timeIntervalSince(now))) }
+            let flownTime = flight.departureTime.map { FlightFormat.duration(max(0, now.timeIntervalSince($0))) }
+            return (
+                live.fraction,
+                [FlightFormat.distance(flight.distance * live.fraction, units: units), flownTime]
+                    .compactMap { $0 }.joined(separator: " · "),
+                [FlightFormat.distance(live.remaining, units: units), left].compactMap { $0 }.joined(separator: " · "),
+                nil
+            )
+        }
+        guard let departure = flight.departureTime, let arrival = flight.arrivalTime, arrival > departure else {
+            return (0, nil, nil, nil)
+        }
+        if now < departure {
+            return (
+                0, nil, FlightFormat.distance(flight.distance, units: units),
+                "Departs in \(FlightFormat.duration(departure.timeIntervalSince(now)))"
+            )
+        }
+        let fraction = min(1, now.timeIntervalSince(departure) / arrival.timeIntervalSince(departure))
+        return (
+            fraction,
+            [
+                FlightFormat.distance(flight.distance * fraction, units: units),
+                FlightFormat.duration(now.timeIntervalSince(departure)),
+            ].joined(separator: " · "),
+            now >= arrival
+                ? nil
+                : [
+                    FlightFormat.distance(flight.distance * (1 - fraction), units: units),
+                    FlightFormat.duration(arrival.timeIntervalSince(now)),
+                ].joined(separator: " · "),
+            "Position estimated from the schedule"
+        )
+    }
+
+    /// Terminal, gate and baggage at each end, and the length of the flight.
+    @ViewBuilder
+    private func facts(_ flight: Flight) -> some View {
+        let departing = gateText(flight.origin)
+        let arriving = [gateText(flight.destination), flight.baggageClaim.map { "Baggage \($0)" }]
+            .compactMap { $0 }.joined(separator: " · ")
+        if departing != nil || !arriving.isEmpty || flight.duration != nil {
+            MetricGrid(columns: 3) {
+                Metric("Departure", value: departing)
+                Metric("Arrival", value: arriving.isEmpty ? nil : arriving)
+                Metric("Duration", value: flight.duration.map(FlightFormat.duration))
+            }
+        }
+    }
+
+    private func gateText(_ end: FlightEndpoint) -> String? {
+        let parts = [end.terminal.map { "Terminal \($0)" }, end.gate.map { "Gate \($0)" }].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     private func endpoint(_ end: FlightEndpoint, time: Date?, alignment: HorizontalAlignment) -> some View {
         VStack(alignment: alignment) {
             Text(end.airport.code).font(.largeTitle.bold())
+            Text(end.airport.city ?? end.airport.name).font(.caption).foregroundStyle(.secondary)
             if let time {
                 Text(FlightFormat.time(time, at: end.airport)).font(Typography.value)
                 Text(FlightFormat.day(time, at: end.airport)).font(.caption).foregroundStyle(.secondary)
@@ -218,9 +298,6 @@ struct FlightDetailView: View {
                 gateLink(flight.origin)
                 gateLink(flight.destination)
             }
-        }
-        if let tail = flight.registration {
-            AircraftPhotoSection(registration: tail).id(tail)
         }
     }
 

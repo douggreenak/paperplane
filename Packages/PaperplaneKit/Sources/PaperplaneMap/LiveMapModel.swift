@@ -501,10 +501,24 @@ public final class LiveMapModel {
         }
     }
 
+    /// Eases aircraft onto fresh reports instead of letting them jump.
+    @ObservationIgnored private var smoother = PositionSmoother()
+
+    /// Where to draw an aircraft at `date`: dead-reckoned from its last report, and eased after a new one.
+    public func displayCoordinate(of state: AircraftState, at date: Date) -> Coordinate {
+        smoother.smoothed(state.id, state.projectedCoordinate(at: date), at: date)
+    }
+
     private func record(_ states: [AircraftState]) {
+        let now = Date.now
         for state in states {
             // A feed can lag behind what another already told us.
             let merged = aircraft[state.id]?.merged(with: state) ?? state
+            if let old = aircraft[state.id], old.positionTime != merged.positionTime {
+                smoother.absorb(
+                    state.id, shown: displayCoordinate(of: old, at: now),
+                    target: merged.projectedCoordinate(at: now), at: now)
+            }
             aircraft[state.id] = merged
             trails[state.id, default: Track(icao24: state.id)].append(merged, limit: Self.trailLimit)
         }

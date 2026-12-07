@@ -135,12 +135,24 @@ struct AircraftDetailCard: View {
             }
             Text("\(route.origin.city ?? route.origin.name) to \(route.destination.city ?? route.destination.name)")
                 .font(.caption)
+            progressBar(route)
             // Routes are looked up by callsign, so they can be out of date.
             Text(["Usual route for this callsign", route.airline?.name].compactMap { $0 }.joined(separator: " · "))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// How far along the route the aircraft is, by its distance from either end.
+    @ViewBuilder
+    private func progressBar(_ route: FlightRoute) -> some View {
+        let fit = route.fit(of: state.coordinate)
+        let flown = max(0, min(fit.along, fit.total))
+        FlightProgressBar(
+            origin: code(route.origin), destination: code(route.destination),
+            fraction: fit.total > 0 ? flown / fit.total : 0,
+            flown: units.distance(meters: flown), remaining: units.distance(meters: fit.total - flown))
     }
 
     private func code(_ airport: Airport) -> String {

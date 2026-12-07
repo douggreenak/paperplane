@@ -305,7 +305,7 @@ public struct LiveMapView: View {
             ? model.filtered
             : model.filtered.map { state in
                 var copy = state
-                copy.coordinate = state.projectedCoordinate(at: date)
+                copy.coordinate = model.displayCoordinate(of: state, at: date)
                 return copy
             }
         let showsBadges = model.viewport.latitudeSpan < 4

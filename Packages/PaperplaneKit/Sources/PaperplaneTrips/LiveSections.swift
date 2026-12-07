@@ -12,6 +12,8 @@ struct LiveFlightSection: View {
     let flight: Flight
     let tracker: FlightTracker
     let units: UnitSystem
+    /// Called with each position, so the page can show the airframe.
+    var onAircraft: (AircraftState) -> Void = { _ in }
 
     @State private var state: AircraftState?
     @State private var message: String?
@@ -58,6 +60,7 @@ struct LiveFlightSection: View {
             let found = try await tracker.aircraft(for: flight)
             guard !Task.isCancelled else { return }
             state = found
+            if let found { onAircraft(found) }
             message = nil
         } catch {
             guard !Task.isCancelled else { return }
@@ -71,8 +74,6 @@ struct LiveFlightSection: View {
     private func live(_ state: AircraftState) -> some View {
         let progress = FlightProgress(flight: flight, state: state, now: .now)
         VStack(alignment: .leading, spacing: Spacing.small) {
-            ProgressView(value: progress.fraction)
-                .accessibilityLabel("Flight progress")
             MetricGrid(columns: 3) {
                 Metric("To go", value: FlightFormat.distance(progress.remaining, units: units))
                 Metric(

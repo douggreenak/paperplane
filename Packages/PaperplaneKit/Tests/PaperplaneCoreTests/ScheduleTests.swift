@@ -162,3 +162,38 @@ import Testing
         #expect(schedule.leg(of: "AS65", at: Coordinate(latitude: 28, longitude: -81)) == nil)
     }
 }
+
+@Suite struct SmoothingTests {
+    private let id = ICAO24("abc123")!
+    private let start = Date(timeIntervalSince1970: 1_000_000)
+
+    @Test func theCorrectionEasesFromTheOldPlaceToTheNewOne() {
+        var smoother = PositionSmoother()
+        let shown = Coordinate(latitude: 61.0, longitude: -150.0)
+        let target = Coordinate(latitude: 61.0, longitude: -149.99)
+        smoother.absorb(id, shown: shown, target: target, at: start)
+        let first = smoother.smoothed(id, target, at: start)
+        #expect(first.distance(to: shown) < 1)
+        let middle = smoother.smoothed(id, target, at: start.addingTimeInterval(1.5))
+        #expect(middle.distance(to: shown) > 100 && middle.distance(to: target) > 100)
+        let done = smoother.smoothed(id, target, at: start.addingTimeInterval(PositionSmoother.duration))
+        #expect(done == target)
+    }
+
+    @Test func realJumpsAndTinyChangesAreNotSmoothed() {
+        var smoother = PositionSmoother()
+        let target = Coordinate(latitude: 61.0, longitude: -150.0)
+        smoother.absorb(id, shown: Coordinate(latitude: 62.0, longitude: -150.0), target: target, at: start)
+        #expect(smoother.smoothed(id, target, at: start) == target)
+        smoother.absorb(id, shown: Coordinate(latitude: 61.00001, longitude: -150.0), target: target, at: start)
+        #expect(smoother.smoothed(id, target, at: start) == target)
+    }
+
+    @Test func itWorksAcrossTheDateLine() {
+        var smoother = PositionSmoother()
+        let shown = Coordinate(latitude: 10, longitude: 179.999)
+        let target = Coordinate(latitude: 10, longitude: -179.999)
+        smoother.absorb(id, shown: shown, target: target, at: start)
+        #expect(smoother.smoothed(id, target, at: start).distance(to: shown) < 1)
+    }
+}

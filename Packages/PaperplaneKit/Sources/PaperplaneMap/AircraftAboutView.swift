@@ -38,8 +38,12 @@ struct AircraftAboutView: View {
                 row("Flight number", route.flightNumber)
                 if let position = model.selected?.coordinate {
                     let fit = route.fit(of: position)
-                    row("Flown", units.distance(meters: max(0, min(fit.along, fit.total))))
-                    row("To go", units.distance(meters: max(0, fit.total - fit.along)))
+                    let flown = max(0, min(fit.along, fit.total))
+                    FlightProgressBar(
+                        origin: route.origin.iata ?? route.origin.icao ?? "",
+                        destination: route.destination.iata ?? route.destination.icao ?? "",
+                        fraction: fit.total > 0 ? flown / fit.total : 0,
+                        flown: units.distance(meters: flown), remaining: units.distance(meters: fit.total - flown))
                 }
             } else {
                 Text("No route is known for this flight.").foregroundStyle(.secondary)
