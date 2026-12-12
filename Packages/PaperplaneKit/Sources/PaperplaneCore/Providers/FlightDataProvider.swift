@@ -57,6 +57,13 @@ public protocol FlightDataProvider: Sendable {
 
     /// The path flown so far. Nil when the provider has no history for this aircraft.
     func track(of icao24: ICAO24) async throws -> Track?
+
+    /// Polls a region until the consuming task is cancelled. Errors are delivered and polling continues.
+    func updates(
+        in region: BoundingBox,
+        every interval: TimeInterval,
+        clock: any TimeSource
+    ) -> AsyncStream<Result<AircraftSnapshot, any Error>>
 }
 
 extension FlightDataProvider {
@@ -64,7 +71,6 @@ extension FlightDataProvider {
 
     public func track(of icao24: ICAO24) async throws -> Track? { nil }
 
-    /// Polls a region until the consuming task is cancelled. Errors are delivered and polling continues.
     public func updates(
         in region: BoundingBox,
         every interval: TimeInterval,

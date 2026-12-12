@@ -54,6 +54,7 @@ public final class LiveMapModel {
     }
 
     private var history: Track?
+    private var hasLoaded = false
     private let layerSource: (any MapLayerSource)?
     private var trails: [ICAO24: Track] = [:]
     private let provider: any FlightDataProvider
@@ -142,8 +143,11 @@ public final class LiveMapModel {
 
     /// Polls the current region until cancelled. Restart it when the region changes.
     public func run() async {
-        // Let the map settle so that panning doesn't spend the request budget.
-        guard (try? await Task.sleep(for: .milliseconds(700))) != nil else { return }
+        // The first load starts at once. After that, let the map settle so that panning doesn't spend the budget.
+        if hasLoaded {
+            guard (try? await Task.sleep(for: .milliseconds(400))) != nil else { return }
+        }
+        hasLoaded = true
         for await result in provider.updates(in: region, every: interval) {
             guard !Task.isCancelled else { return }
             apply(result)

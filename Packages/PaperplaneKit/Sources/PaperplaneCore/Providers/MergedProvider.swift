@@ -12,14 +12,63 @@ public struct MergedProvider: FlightDataProvider {
 
     public func snapshot(in region: BoundingBox) async throws -> AircraftSnapshot {
         let results = await query { try await $0.snapshot(in: region) }
+        var merge = Merge()
+        for (id, result) in results { merge.add(result, from: id) }
+        return try merge.snapshot()
+    }
+
+    /// Delivers a snapshot as each feed answers, so a slow or rate-limited feed never holds back the fast ones.
+    public func updates(
+        in region: BoundingBox,
+        every interval: TimeInterval,
+        clock: any TimeSource = SystemTimeSource()
+    ) -> AsyncStream<Result<AircraftSnapshot, any Error>> {
+        let providers = providers
+        return AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+            let task = Task {
+                while !Task.isCancelled {
+                    await withTaskGroup(of: (ProviderID, Result<AircraftSnapshot, any Error>).self) { group in
+                        for provider in providers {
+                            group.addTask {
+                                do {
+                                    return (provider.id, .success(try await provider.snapshot(in: region)))
+                                } catch {
+                                    return (provider.id, .failure(error))
+                                }
+                            }
+                        }
+                        var merge = Merge()
+                        var delivered = false
+                        for await (id, result) in group {
+                            merge.add(result, from: id)
+                            // A failure is only worth reporting once nothing else has produced aircraft.
+                            if merge.succeeded || merge.count == providers.count {
+                                continuation.yield(Result { try merge.snapshot() })
+                                delivered = true
+                            }
+                        }
+                        if !delivered { continuation.yield(Result { try merge.snapshot() }) }
+                    }
+                    do { try await clock.sleep(for: interval) } catch { break }
+                }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    /// Feed answers folded into one snapshot.
+    private struct Merge {
         var states: [ICAO24: AircraftState] = [:]
         var failures: [ProviderID: String] = [:]
         var fetchedAt = Date.distantPast
         var isComplete = false
         var firstError: (any Error)?
         var succeeded = false
+        var count = 0
 
-        for (id, result) in results {
+        mutating func add(_ result: Result<AircraftSnapshot, any Error>, from id: ProviderID) {
+            count += 1
             switch result {
             case .success(let snapshot):
                 succeeded = true
@@ -34,13 +83,16 @@ public struct MergedProvider: FlightDataProvider {
                 failures[id] = String(describing: error)
             }
         }
-        if !succeeded, let firstError { throw firstError }
-        return AircraftSnapshot(
-            aircraft: states.values.sorted { $0.id.value < $1.id.value },
-            fetchedAt: fetchedAt,
-            isComplete: isComplete,
-            failures: failures
-        )
+
+        func snapshot() throws -> AircraftSnapshot {
+            if !succeeded, let firstError { throw firstError }
+            return AircraftSnapshot(
+                aircraft: states.values.sorted { $0.id.value < $1.id.value },
+                fetchedAt: fetchedAt,
+                isComplete: isComplete,
+                failures: failures
+            )
+        }
     }
 
     public func state(of icao24: ICAO24) async throws -> AircraftState? {
