@@ -16,7 +16,7 @@ public enum CornerRadius {
 /// Semantic colors built on system colors so they adapt to light, dark and increased contrast.
 public enum Palette {
     public static let accent = Color.blue
-    public static let onTime = Color.green
+    public static let onTime = Color.mint
     public static let delayed = Color.orange
     public static let disrupted = Color.red
     public static let neutral = Color.gray
@@ -43,6 +43,18 @@ extension FlightStatus {
         case .cancelled: "Cancelled"
         case .diverted: "Diverted"
         case .unknown: "Unknown"
+        }
+    }
+
+    public var symbol: String {
+        switch self {
+        case .scheduled: "clock"
+        case .boarding: "figure.walk"
+        case .departed, .enRoute: "airplane"
+        case .landed, .arrived: "checkmark.circle"
+        case .cancelled: "xmark.circle"
+        case .diverted: "arrow.triangle.branch"
+        case .unknown: "questionmark.circle"
         }
     }
 

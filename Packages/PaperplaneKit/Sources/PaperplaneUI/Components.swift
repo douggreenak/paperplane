@@ -9,7 +9,8 @@ public struct StatusBadge: View {
     }
 
     public var body: some View {
-        Text(status.title)
+        // The symbol means the status doesn't rest on color alone.
+        Label(status.title, systemImage: status.symbol)
             .font(Typography.label)
             .padding(.horizontal, Spacing.small)
             .padding(.vertical, Spacing.xSmall)
