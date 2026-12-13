@@ -86,7 +86,7 @@ public struct GlanceFlight: Codable, Hashable, Sendable, Identifiable {
 
 /// The app writes upcoming flights here for its widgets to read.
 public enum GlanceStore {
-    public static let appGroup = "group.com.douggreenak.paperplane"
+    public static let appGroup = "group.com.bethelfairbanks.paperplane"
     fileprivate static let key = "glanceFlights"
 
     public static func save(_ flights: [GlanceFlight], to defaults: UserDefaults? = UserDefaults(suiteName: appGroup)) {

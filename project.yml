@@ -1,9 +1,12 @@
 name: Paperplane
 options:
-  bundleIdPrefix: com.douggreenak
+  bundleIdPrefix: com.bethelfairbanks
   deploymentTarget:
     iOS: "26.0"
     macOS: "26.0"
+settings:
+  base:
+    DEVELOPMENT_TEAM: THW3L89YM6
 packages:
   PaperplaneKit:
     path: Packages/PaperplaneKit
@@ -39,7 +42,7 @@ targets:
         UILaunchScreen: {}
         NSSupportsLiveActivities: true
         CFBundleURLTypes:
-          - CFBundleURLName: com.douggreenak.paperplane
+          - CFBundleURLName: com.bethelfairbanks.paperplane
             CFBundleURLSchemes: [paperplane]
         NSLocationWhenInUseUsageDescription: Paperplane uses your location to list aircraft near you.
         NSLocationUsageDescription: Paperplane uses your location to list aircraft near you.
@@ -55,21 +58,21 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+    # Generates the iOS file. App/Paperplane.entitlements is kept by hand for the macOS sandbox. The generated
+    # path has to be the iOS one, because XcodeGen lets it override CODE_SIGN_ENTITLEMENTS below.
     entitlements:
-      path: App/Paperplane.entitlements
+      path: App/PaperplaneIOS.entitlements
       properties:
-        com.apple.security.app-sandbox: true
-        com.apple.security.network.client: true
-        com.apple.security.personal-information.location: true
-        com.apple.security.personal-information.calendars: true
-        com.apple.security.files.user-selected.read-write: true
+        com.apple.security.application-groups: [group.com.bethelfairbanks.paperplane]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.douggreenak.paperplane
+        PRODUCT_BUNDLE_IDENTIFIER: com.bethelfairbanks.paperplane
         SWIFT_VERSION: "6.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY: "-"
+        "CODE_SIGN_IDENTITY[sdk=iphoneos*]": Apple Development
+        "CODE_SIGN_IDENTITY[sdk=watchos*]": Apple Development
         # The app group, needed to share flights with widgets, only applies to iOS. It has to be the
         # unconditional setting: Xcode registers the App ID's capabilities from that one, so as an
         # iOS-only override device builds get a provisioning profile without the group.
@@ -95,13 +98,15 @@ targets:
     entitlements:
       path: Widgets/Widgets.entitlements
       properties:
-        com.apple.security.application-groups: [group.com.douggreenak.paperplane]
+        com.apple.security.application-groups: [group.com.bethelfairbanks.paperplane]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.douggreenak.paperplane.widgets
+        PRODUCT_BUNDLE_IDENTIFIER: com.bethelfairbanks.paperplane.widgets
         SWIFT_VERSION: "6.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_IDENTITY: "-"
+        "CODE_SIGN_IDENTITY[sdk=iphoneos*]": Apple Development
+        "CODE_SIGN_IDENTITY[sdk=watchos*]": Apple Development
   PaperplaneMessages:
     type: app-extension.messages
     platform: iOS
@@ -121,13 +126,15 @@ targets:
     entitlements:
       path: Messages/Messages.entitlements
       properties:
-        com.apple.security.application-groups: [group.com.douggreenak.paperplane]
+        com.apple.security.application-groups: [group.com.bethelfairbanks.paperplane]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.douggreenak.paperplane.messages
+        PRODUCT_BUNDLE_IDENTIFIER: com.bethelfairbanks.paperplane.messages
         SWIFT_VERSION: "6.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_IDENTITY: "-"
+        "CODE_SIGN_IDENTITY[sdk=iphoneos*]": Apple Development
+        "CODE_SIGN_IDENTITY[sdk=watchos*]": Apple Development
   PaperplaneWatch:
     type: application
     platform: watchOS
@@ -144,16 +151,18 @@ targets:
         CFBundleShortVersionString: "0.1.0"
         CFBundleVersion: "1"
         WKApplication: true
-        WKCompanionAppBundleIdentifier: com.douggreenak.paperplane
+        WKCompanionAppBundleIdentifier: com.bethelfairbanks.paperplane
     entitlements:
       path: Watch/Watch.entitlements
       properties:
-        com.apple.security.application-groups: [group.com.douggreenak.paperplane]
+        com.apple.security.application-groups: [group.com.bethelfairbanks.paperplane]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.douggreenak.paperplane.watchkitapp
+        PRODUCT_BUNDLE_IDENTIFIER: com.bethelfairbanks.paperplane.watchkitapp
         SWIFT_VERSION: "6.0"
         CODE_SIGN_IDENTITY: "-"
+        "CODE_SIGN_IDENTITY[sdk=iphoneos*]": Apple Development
+        "CODE_SIGN_IDENTITY[sdk=watchos*]": Apple Development
   PaperplaneWatchWidgets:
     type: app-extension
     platform: watchOS
@@ -173,12 +182,14 @@ targets:
     entitlements:
       path: WatchWidgets/WatchWidgets.entitlements
       properties:
-        com.apple.security.application-groups: [group.com.douggreenak.paperplane]
+        com.apple.security.application-groups: [group.com.bethelfairbanks.paperplane]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.douggreenak.paperplane.watchkitapp.widgets
+        PRODUCT_BUNDLE_IDENTIFIER: com.bethelfairbanks.paperplane.watchkitapp.widgets
         SWIFT_VERSION: "6.0"
         CODE_SIGN_IDENTITY: "-"
+        "CODE_SIGN_IDENTITY[sdk=iphoneos*]": Apple Development
+        "CODE_SIGN_IDENTITY[sdk=watchos*]": Apple Development
   PaperplaneUITests:
     type: bundle.ui-testing
     platform: iOS

@@ -38,9 +38,9 @@ registers the watch app as installed. The nearby aircraft widget looks around th
 it, or else where the Nearby list last found you. Aircraft photos
 come from Wikimedia Commons and terminal maps from OpenStreetMap. Alerts for
 watched aircraft and saved airports are checked only while the app is open. With no server, reminders and Live Activities use the entered times and only
-change while the app is open. Running on a real device needs a development team that can register the app group
-`group.com.douggreenak.paperplane`: choose it for each target under Signing & Capabilities in Xcode. A free Personal
-Team works, and its builds expire after seven days.
+change while the app is open. Device builds are signed with the Bethel Church (Fairbanks) team, set as `DEVELOPMENT_TEAM` in `project.yml`, which
+holds the app group `group.com.bethelfairbanks.paperplane`. To build with another team, change both the team and the
+`com.bethelfairbanks` identifiers, because an identifier can only belong to one team.
 
 Shortcuts and Siri can say what your next flight is doing, list upcoming flights, check one of them, and log a new
 flight without opening the app (an arrival time left out is estimated from the distance).
